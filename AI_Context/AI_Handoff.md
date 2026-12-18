@@ -1,13 +1,15 @@
 # AI Handoff
 
-## 当前接管摘要（2026-08-03）
+## 当前接管摘要（2026-12-18）
 
 - 项目：**《Who Is The Beast Chef / 谁是大厨生》**，Godot 2D 烹饪与动作战斗 Prototype。
-- 当前版本：**v0.0.4-test 预发行测试快照**；已同步至 GitHub `main`，尚未发布正式稳定版 `v0.0.4`。
+- 当前版本为 `v0.0.5`（Ember Kitchen & Chef Actions Update）。上一个预发行标签为 `v0.0.4-test`。
 - 当前阶段：第一代内部测试版的可玩性、地图与体验打磨阶段；固定三波单机流程仍是现役模式。
-- 当前最重要目标：完成大餐厅扩场、疾跑体力与四类味真族混合战斗的普通窗口实机验收，再据结果修正阻断、可读性和集中 Prototype 数值。烹饪区美术与布局已按负责人决定局部回退到 `v0.0.3`，后续由负责人学习 Godot 后自行调整。
-- 当前立即待办：执行 `Pending_Tasks.md` 的 P0，重点普通窗口确认回退后的旧工作台位置、单砧板、地面比例和交互可达性；无尽试炼是 P1，尚未实现。
-- 关键未验收项：`4608×3456` 大餐厅空间与相机、回退后旧地面与工作台的普通窗口比例、十入口赶路/寻路、混合怪群拥挤、疾跑与体力节奏、HUD、料理密集对象表现，以及烹饪大典的翻页/插图主观体验。后续四 L 共享底图、额外南侧砧板和新餐厅背景资源保留在工作区中但不再由主场景引用；静态素材桥接开关仍保留，便于负责人日后替换。
+- 本轮按负责人授权升级整体美术。主菜单、地面、九个工位、角色动作、战斗特效、HUD、背包和大典已接入。保留 v0.0.3 独立工作站的坐标、碰撞与原始素材。四 L 共享底图未启用。
+- 素材在 `GodotProject/Assets/Ember/`，像素设备绘制源在 `GameDesign/draw_kitchen.cjs`。运行时入口包括 `ember_title.gd`、`lantern_floor.gd`、`counter_skin.gd`、`actor_motion.gd`、`porcelain.gd` 和 `hearth_hud.gd`。工位旧贴图继续参与原始碰撞尺寸计算。
+- Windows 发布包为 `Builds/WhoIsTheBeastChef-v0.0.5-Windows.zip`，同前缀的 `art.zip`、`art-candidates.zip` 和 `gameplay.mp4` 分别包含本版美术、旧候选资源及近景实录。仅导出副本排除开发插件，原工程保留本地开发入口。
+- 负责人要求按住加工时自动走近器具。当前由 `prototype_player.gd` 记录目标、检查路径和处理取消，抵达后才调用原工位的加工入口。扩展工位时同步检查 `work_action`、`work_offset`、`bake_chef.cjs` 和 `prototype_work_approach_test.gd`。旧远距离刀光方案已停用。
+- 厨师动作现用 `chef_sequence.gd` 读取 `Assets/Ember/chef_*.png` 完整像素帧，生成源在 `GameDesign/bake_chef.cjs`。两款战斧共用 `GameDesign/steak_pair.png`。旧独立手臂和遮手着色逻辑已移除。详见 `prototype_chef_sequence_test.gd`。仍需实玩三波、高密度及多分辨率检查，关注退出阶段资源告警。下方旧交接保留历史背景。
 
 ## 正式事实源与阅读顺序
 

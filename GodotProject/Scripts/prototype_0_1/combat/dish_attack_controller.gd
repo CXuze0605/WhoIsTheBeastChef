@@ -1,6 +1,8 @@
 class_name DishAttackController
 extends Node
 
+signal tomahawk_swung(direction: Vector2, item: CarryableItem)
+
 enum SneezePhase {
 	NONE,
 	WARNING,
@@ -10,6 +12,8 @@ enum SneezePhase {
 
 var player: PrototypePlayer
 var combat_manager: CombatManager
+# Let the artwork follow the resolved shot, including aim disruption and forced directions.
+var visual_aim := Vector2.DOWN
 var cooldown_left: float = 0.0
 var attack_buffer_left: float = 0.0
 var mustard_attack_active: bool = false
@@ -96,6 +100,7 @@ func fire_once(forced_direction: Vector2 = Vector2.ZERO) -> bool:
 	if dish.data.attack_form == ItemData.AttackForm.NONE:
 		return false
 	var attack_direction := forced_direction.normalized() if not forced_direction.is_zero_approx() else get_current_aim_direction()
+	visual_aim = attack_direction
 	if dish.data.item_type == ItemData.ItemType.BIG_BONE:
 		return _throw_big_bone(dish, attack_direction)
 	if dish.data.current_durability <= 0:
@@ -474,6 +479,7 @@ func _resolve_greens_finisher(origin: Vector2, source_data: ItemData) -> void:
 
 func _swing_tomahawk(dish: CarryableItem, attack_direction: Vector2) -> bool:
 	combat_manager.spawn_melee_swing(player.global_position + attack_direction * 26.0, attack_direction, dish.data, player)
+	tomahawk_swung.emit(attack_direction, dish)
 	dish.data.current_durability -= 1
 	dish.data.mark_used()
 	cooldown_left = combat_manager.config.tomahawk_attack_interval

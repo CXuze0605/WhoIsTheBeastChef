@@ -113,7 +113,9 @@ func _test_walking_sprinting_and_stamina(player: PrototypePlayer) -> void:
 func _test_animation_stability_and_defeat(player: PrototypePlayer) -> void:
 	var animator := player.walk_animator
 	animator.update_animation(Vector2.RIGHT, Vector2.RIGHT, false, false, true)
-	animator.sprite.frame = 2
+	animator.sprite.set_frame_and_progress(2, 0.4)
+	animator.update_animation(Vector2.UP, Vector2.UP, false, false, false)
+	_expect(animator.sprite.frame == 2 and is_equal_approx(animator.sprite.frame_progress, 0.4), "Turning from a run into a walk must preserve the stride")
 	animator.update_animation(Vector2.RIGHT, Vector2.RIGHT, false, false, true)
 	_expect(animator.sprite.frame == 2, "Player art: unchanged animation and direction must not restart from frame zero")
 	animator.update_animation(Vector2.ZERO, Vector2.RIGHT, false, false)

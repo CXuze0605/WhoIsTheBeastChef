@@ -12,6 +12,7 @@ var depleted_callback: Callable
 var ticks_fired: int = 0
 var durability_elapsed: float = 0.0
 var finisher_running: bool = false
+var _flow_time := 0.0
 
 
 func setup(
@@ -36,8 +37,10 @@ func _ready() -> void:
 
 
 func _draw() -> void:
-	var spicy := source_item != null and source_item.data.recipe_id in [ExpandedRecipeCatalog.SPICY_BEEF_SOUP, ExpandedRecipeCatalog.SPICY_BEEF_GREENS_SOUP]
-	draw_circle(Vector2.ZERO, 9.0, Color("c95436") if spicy else Color("77a7a0"))
+	if not is_instance_valid(source_item) or source_item.data == null:
+		return
+	var spicy := source_item.data.recipe_id in [ExpandedRecipeCatalog.SPICY_BEEF_SOUP, ExpandedRecipeCatalog.SPICY_BEEF_GREENS_SOUP]
+	var accent := CombatArtCatalog.EMBER if spicy else CombatArtCatalog.JADE
 	if target != null and is_instance_valid(target):
 		var endpoint := to_local(target.global_position)
 		var stream_length := endpoint.length()
@@ -46,7 +49,7 @@ func _draw() -> void:
 		var is_beef_only := source_item.data.recipe_id == ExpandedRecipeCatalog.SPICY_BEEF_SOUP
 		var base_key := &"soup_stream_beef" if is_beef_only else &"soup_stream_greens_beef"
 		var width := maxf(18.0, float(source_item.data.effect_values.get("width", 12.0)))
-		var pulse := 0.88 + sin(Time.get_ticks_msec() * 0.014 + float(display_index)) * 0.08
+		var pulse := 0.88 + sin(_flow_time * 14.0 + float(display_index)) * 0.08
 		draw_set_transform(Vector2.ZERO, endpoint.angle(), Vector2.ONE)
 		draw_texture_rect(
 			CombatArtCatalog.get_texture(base_key),
@@ -61,10 +64,17 @@ func _draw() -> void:
 				false,
 				Color(1.0, 0.82, 0.64, 0.78)
 			)
+		CombatArtCatalog.draw_stream_glints(self, stream_length, width, _flow_time, accent)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	draw_rect(Rect2(-9, -4, 18, 9), CombatArtCatalog.INK)
+	draw_rect(Rect2(-11, -4, 22, 4), CombatArtCatalog.CREAM)
+	draw_rect(Rect2(-7, -6, 14, 5), accent)
+	draw_rect(Rect2(-6, 1, 12, 3), Color("498daa"))
+	draw_rect(Rect2(-5, 5, 10, 2), CombatArtCatalog.CREAM)
 
 
 func _process(delta: float) -> void:
+	_flow_time += delta
 	if source_item == null or not is_instance_valid(source_item) or source_item.data.current_durability <= 0:
 		queue_free()
 		return

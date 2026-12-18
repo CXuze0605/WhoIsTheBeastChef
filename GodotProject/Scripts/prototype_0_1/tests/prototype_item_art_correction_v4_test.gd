@@ -54,7 +54,11 @@ func _test_exact_v4_mappings() -> void:
 		var texture := PrototypeArtCatalog.TEXTURES.get(art_key) as Texture2D
 		_expect(texture != null, "V4 mapping: %s must load" % art_key)
 		if texture != null:
-			_expect(texture.resource_path == "%s/%s" % [PATCH_ROOT, EXPECTED_FILES[art_key]], "V4 mapping: %s must resolve to the exact correction PNG" % art_key)
+			var source := "%s/%s" % [PATCH_ROOT, EXPECTED_FILES[art_key]]
+			if art_key in [&"tomahawk_steak", &"tomahawk_steak_perfect"]:
+				_expect(ResourceLoader.exists(source), "Keep both historical steaks available for rollback")
+				source = "res://Assets/Ember/steak_gilt.png" if art_key == &"tomahawk_steak_perfect" else "res://Assets/Ember/steak.png"
+			_expect(texture.resource_path == source, "Mapping: %s should use its approved sheet" % art_key)
 			var expected_size := Vector2(64.0, 96.0) if art_key in [&"tomahawk_steak", &"tomahawk_steak_perfect"] else Vector2(32.0, 32.0)
 			_expect(texture.get_size() == expected_size, "V4 mapping: %s must keep its declared pixel canvas" % art_key)
 			var image := texture.get_image()
@@ -104,8 +108,9 @@ func _test_shared_display_source() -> void:
 	var item := ItemFactory.create_carryable(ItemCatalog.create(ItemData.ItemType.PLATED_BEEF_GREENS_SOUP))
 	holder.add_child(item)
 	await process_frame
-	var expected := PrototypeArtCatalog.TEXTURES.get(&"beef_greens_soup_plated") as Texture2D
-	_expect(item.placeholder.art_sprite.texture == expected, "V4 display: world and held item must use the centralized correction texture")
+	var expected := CookbookUI.resolve_dish_texture(CookbookCatalog.get_dish(&"beef_greens_soup"))
+	_expect(expected is AtlasTexture and expected.atlas.resource_path.ends_with("Ember/dishes2.png"), "Display: plated dish should match its cookbook illustration")
+	_expect(item.placeholder.art_sprite.texture == expected, "V4 display: world and held item must use the plated dish texture")
 	var quickbar := QuickInventoryUI.new()
 	quickbar._build_ui()
 	quickbar._refresh_slot_content(0, item)

@@ -75,8 +75,14 @@ func secondary_interact(player: Node) -> void:
 		player.notify_feedback("已倒掉汤锅中的水")
 
 
-func begin_primary_interaction(player: Node) -> bool:
+func work_action(player: Node) -> StringName:
 	if player.held_item is CookwareItem and (player.held_item as CookwareItem).is_stuck():
+		return &"wash_pot"
+	return &"wash_plates" if dirty_plate_count > 0 else &""
+
+
+func begin_primary_interaction(player: Node) -> bool:
+	if work_action(player) == &"wash_pot":
 		active_wash_mode = WashMode.WOK
 		hold_progress.begin(prototype_stuck_wok_wash_time)
 		player.notify_feedback("清洗粘锅中；优先于脏盘，松开后进度归零")

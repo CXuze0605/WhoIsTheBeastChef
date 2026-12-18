@@ -28,6 +28,18 @@ class AromaRangeIndicator:
 			var angle := TAU * float(index) / 12.0
 			var direction := Vector2.RIGHT.rotated(angle)
 			draw_line(direction * (radius - 13.0), direction * (radius + 3.0), Color(base_color, 0.82), 2.0, true)
+		draw_rect(Rect2(-34, -15, 68, 35), CombatArtCatalog.INK)
+		draw_rect(Rect2(-32, -13, 64, 30), Color("903039"))
+		for i in 15:
+			var x := -29 + i * 4
+			draw_rect(Rect2(x, -11, 3, 26), Color("d38b4c"))
+		draw_rect(Rect2(-32, -8, 64, 2), CombatArtCatalog.CREAM)
+		draw_rect(Rect2(-32, 9, 64, 2), CombatArtCatalog.CREAM)
+		for i in 3:
+			var x := 12 * (i - 1)
+			for j in 4:
+				var dx := roundf(3 * sin(j * 1.4 + pulse * PI + i))
+				draw_rect(Rect2(x + dx, -22 - j * 5 - roundf(4 * pulse), 3, 6), Color(CombatArtCatalog.CREAM, 0.74 - j * 0.15))
 
 var serving_data: ItemData
 var config: PrototypeCombatConfig
@@ -152,6 +164,10 @@ func _refresh_visual() -> void:
 	if placeholder == null:
 		return
 	PrototypeArtCatalog.apply_to(placeholder, &"shabu_beef_single")
-	placeholder.set_title("涮牛肉\n（临时餐垫）")
+	placeholder.set_title("涮牛肉")
+	placeholder.title_label.position = Vector2(-60, 21)
+	placeholder.title_label.size = Vector2(120, 24)
+	placeholder.status_label.position = Vector2(-80, 44)
+	placeholder.status_label.size = Vector2(160, 24)
 	placeholder.set_status("已锁定" if locked_enemy != null else "香气范围 · 可收回")
 	placeholder.set_color(Color("ef9a9a") if locked_enemy != null else Color("e5989b"))

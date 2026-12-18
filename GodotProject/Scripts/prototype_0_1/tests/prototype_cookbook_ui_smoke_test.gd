@@ -112,17 +112,29 @@ func _test_ui_open_flip_and_lock() -> void:
 		var toc_pad := toc_btn.get_parent().get_child(1) as MarginContainer
 		_expect(toc_pad != null and toc_pad.mouse_filter == Control.MOUSE_FILTER_IGNORE, "ui: table-of-contents padding must pass clicks to the row button")
 
-	# The four reported dishes use art with asymmetric transparent borders. The
-	# detail icon should apply the visible-pixel centering offset for each one.
+	# A fifth badge on these dishes used to push the entire page across the spine.
+	var page := ui.find_child("RightPage", true, false) as Control
+	var spine := ui.find_child("Spine", true, false) as Control
+	var paper_rect := page.get_rect()
 	var all_dishes := CookbookCatalog.get_all_dishes()
 	for dish_index in [11, 12, 13, 19]:
 		var dish := all_dishes[dish_index] as CookbookCatalog.DishEntry
 		var target_btn := ui.find_child("TocButton%d" % dish_index, true, false) as Button
 		_expect(target_btn != null, "ui: missing TOC button for dish %d" % (dish_index + 1))
 		if target_btn != null:
-			target_btn.pressed.emit()
+			var list := ui._toc_scroll
+			list.ensure_control_visible(target_btn)
+			await _wait_frames(2)
+			for down in [true, false]:
+				var click := InputEventMouseButton.new()
+				click.position = target_btn.get_global_rect().get_center()
+				click.button_index = MOUSE_BUTTON_LEFT
+				click.pressed = down
+				root.push_input(click, true)
 		await create_timer(0.5).timeout
 		var icon := ui.find_child("DishIcon", true, false) as TextureRect
+		_expect(ui._selected_index == dish_index, "ui: mouse click failed for dish %d" % (dish_index + 1))
+		_expect(page.get_rect() == paper_rect and page.position.x >= spine.position.x + spine.size.x, "ui: extra tags moved page %d across spine" % (dish_index + 1))
 		var expected_shift := CookbookUI.get_dish_icon_shift(CookbookUI.resolve_dish_texture(dish))
 		_expect(icon != null, "ui: dish %d icon missing" % (dish_index + 1))
 		if icon != null:

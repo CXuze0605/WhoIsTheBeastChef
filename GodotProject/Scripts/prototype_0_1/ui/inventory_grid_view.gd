@@ -1,6 +1,8 @@
 class_name InventoryGridView
 extends Control
 
+const Hearth := preload("res://Scripts/prototype_0_1/ui/hearth_hud.gd")
+
 signal item_pressed(item: CarryableItem, cell: Vector2i)
 signal item_double_clicked(item: CarryableItem, cell: Vector2i)
 signal item_hovered(item: CarryableItem, details: String)
@@ -73,7 +75,7 @@ func get_item_art_source_rect(item: CarryableItem) -> Rect2:
 	if item == null or item.data == null:
 		return Rect2()
 	var art_key := ItemCatalog.get_art_key_for_data(item.data)
-	var texture := PrototypeArtCatalog.TEXTURES.get(art_key) as Texture2D
+	var texture := PrototypeArtCatalog.item_texture(item.data)
 	return PrototypeArtCatalog.get_ui_source_rect(art_key, texture)
 
 
@@ -151,27 +153,36 @@ func get_item_detail_text(item: CarryableItem) -> String:
 func _draw() -> void:
 	if inventory == null:
 		return
-	var background := Color(0.055, 0.067, 0.086, 0.96)
-	var line := Color(0.28, 0.34, 0.42, 0.95)
-	draw_rect(Rect2(Vector2.ZERO, size), background, true)
+	draw_rect(Rect2(Vector2.ZERO, size), Hearth.INK)
+	var line := Color("51414a")
 	for x in inventory.width + 1:
-		draw_line(Vector2(x * cell_size, 0), Vector2(x * cell_size, inventory.height * cell_size), line, 1.0)
+		draw_line(Vector2(x * cell_size, 0), Vector2(x * cell_size, size.y), line)
 	for y in inventory.height + 1:
-		draw_line(Vector2(0, y * cell_size), Vector2(inventory.width * cell_size, y * cell_size), line, 1.0)
+		draw_line(Vector2(0, y * cell_size), Vector2(size.x, y * cell_size), line)
 	for placement in inventory.placements:
 		var item := placement.item
 		if item == null or item.data == null or item == hidden_drag_item:
 			continue
 		var occupied := inventory.get_cells_for_placement(placement)
 		var color := ItemCatalog.get_item_color(item.data.item_type)
-		for cell in occupied:
-			var rect := Rect2(Vector2(cell) * cell_size + Vector2.ONE * 2.0, Vector2.ONE * (cell_size - 4.0))
-			draw_rect(rect, color.darkened(0.18), true)
-			draw_rect(rect, color.lightened(0.22), false, 2.0)
+		var inner := Hearth.PLUM.lerp(color, 0.24 if item != hovered_item else 0.40)
+		var edge := Hearth.BRASS.lerp(color, 0.36).lerp(Hearth.PLUM, 0.28)
+		if _is_active_crispy_rice(item):
+			edge = Hearth.JADE
+		if item.data.auto_equipment_enabled:
+			edge = Color("4cc9f0")
+		if item == hovered_item:
+			edge = Hearth.AMBER
+		var freshness := _get_freshness_overlay(item.data)
+		if freshness.a > 0.0:
+			inner = inner.blend(freshness)
+			if item != hovered_item:
+				edge = _get_freshness_border(item.data)
+		_draw_footprint(occupied, inner, edge, 3 if item == hovered_item else 2)
 		var bounds := ItemStorageCatalog.get_shape_bounds(ItemStorageCatalog.get_shape_cells_for_data(item.data, placement.rotated))
 		var item_rect := Rect2(Vector2(placement.origin) * cell_size + Vector2.ONE * 4.0, Vector2(bounds) * cell_size - Vector2.ONE * 8.0)
 		var art_key := ItemCatalog.get_art_key_for_data(item.data)
-		var texture := PrototypeArtCatalog.TEXTURES.get(art_key) as Texture2D
+		var texture := PrototypeArtCatalog.item_texture(item.data)
 		if texture != null:
 			_draw_item_texture(
 				texture,
@@ -179,13 +190,9 @@ func _draw() -> void:
 				placement.rotated,
 				PrototypeArtCatalog.get_ui_source_rect(art_key, texture)
 			)
-		var freshness_overlay := _get_freshness_overlay(item.data)
-		if freshness_overlay.a > 0.0:
-			draw_rect(item_rect, freshness_overlay, true)
-			draw_rect(item_rect.grow(-1.0), _get_freshness_border(item.data), false, 3.0)
-		if item_rect.size.x >= cell_size * 2.7:
+		if item_rect.size.x >= cell_size * 2.7 and item_rect.size.y >= 2.0 * cell_size:
 			var name_rect := Rect2(item_rect.position + Vector2(2.0, 2.0), Vector2(item_rect.size.x - 4.0, 19.0))
-			draw_rect(name_rect, Color(0.04, 0.05, 0.07, 0.78), true)
+			draw_rect(name_rect, Color("191522dc"), true)
 			draw_string(
 				ThemeDB.fallback_font,
 				name_rect.position + Vector2(4.0, 14.0),
@@ -199,19 +206,19 @@ func _draw() -> void:
 			var count_text := "×%d" % item.data.stack_count
 			var count_size := ThemeDB.fallback_font.get_string_size(count_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12)
 			var count_rect := Rect2(
-				item_rect.end - count_size - Vector2(10.0, 19.0),
+				item_rect.end - count_size - Vector2(5.0, 4.0),
 				count_size + Vector2(8.0, 5.0)
 			)
-			draw_rect(count_rect, Color(0.04, 0.05, 0.07, 0.88), true)
+			draw_rect(count_rect, Color("191522ec"), true)
 			draw_string(ThemeDB.fallback_font, count_rect.position + Vector2(4.0, 14.0), count_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12, Color.WHITE)
 		elif item.data.is_reusable_resource_container():
 			var portion_text := "%d/%d" % [item.data.remaining_portions, item.data.max_remaining_portions]
 			var portion_size := ThemeDB.fallback_font.get_string_size(portion_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12)
 			var portion_rect := Rect2(
-				item_rect.end - portion_size - Vector2(10.0, 19.0),
+				item_rect.end - portion_size - Vector2(5.0, 4.0),
 				portion_size + Vector2(8.0, 5.0)
 			)
-			draw_rect(portion_rect, Color(0.04, 0.05, 0.07, 0.88), true)
+			draw_rect(portion_rect, Color("191522ec"), true)
 			draw_string(ThemeDB.fallback_font, portion_rect.position + Vector2(4.0, 14.0), portion_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12, Color("ffe082"))
 		var state_text := ""
 		if item.data.is_combat_dish:
@@ -228,20 +235,31 @@ func _draw() -> void:
 			)
 			draw_rect(state_rect, Color(0.14, 0.09, 0.03, 0.84), true)
 			draw_string(ThemeDB.fallback_font, state_rect.position + Vector2(4.0, 12.0), state_text, HORIZONTAL_ALIGNMENT_LEFT, state_rect.size.x - 8.0, 10, Color("ffe08a"))
-		if item == hovered_item:
-			draw_rect(item_rect.grow(1.0), Color("ffd166"), false, 3.0)
-		if _is_active_crispy_rice(item):
-			draw_rect(item_rect.grow(2.0), Color("5eead4"), false, 4.0)
-		if item.data.auto_equipment_enabled:
-			draw_rect(item_rect.grow(2.0), Color("4cc9f0"), false, 4.0)
-	var drop_fill := Color(0.95, 0.08, 0.08, 0.20)
-	var drop_border := Color(1.0, 0.12, 0.12, 1.0)
-	for cell in drop_preview_cells:
+	if not drop_preview_cells.is_empty():
+		_draw_footprint(drop_preview_cells, Color("ff644852"), Hearth.RED, 3)
+
+
+# Trace only the outside edges. A single irregular object should read as one
+# silhouette, leaving empty cells inside its bounding rectangle available.
+func _draw_footprint(cells: Array[Vector2i], fill: Color, rim: Color, thickness: int) -> void:
+	for cell in cells:
 		if cell.x < 0 or cell.y < 0 or cell.x >= inventory.width or cell.y >= inventory.height:
 			continue
-		var rect := Rect2(Vector2(cell) * cell_size + Vector2.ONE * 1.5, Vector2.ONE * (cell_size - 3.0))
-		draw_rect(rect, drop_fill, true)
-		draw_rect(rect, drop_border, false, 3.0)
+		var top_left := Vector2(cell) * cell_size
+		draw_rect(Rect2(top_left + Vector2.ONE, Vector2.ONE * (cell_size - 2)), fill)
+		for side in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			if cells.has(cell + side):
+				continue
+			var edge := Rect2(top_left + Vector2.ONE, Vector2.ONE * (cell_size - 2))
+			if side.x != 0:
+				edge.size.x = thickness
+				if side.x > 0:
+					edge.position.x += cell_size - 2 - thickness
+			else:
+				edge.size.y = thickness
+				if side.y > 0:
+					edge.position.y += cell_size - 2 - thickness
+			draw_rect(edge, rim)
 
 
 func _draw_item_texture(texture: Texture2D, target_rect: Rect2, rotated: bool, source_rect: Rect2) -> void:

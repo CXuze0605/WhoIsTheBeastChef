@@ -57,12 +57,16 @@ func carry_interact(player: Node) -> void:
 	_refresh_status()
 
 
-func get_primary_prompt(_player: Node) -> String:
-	return "[按住 %s] 切割" % InputPrompt.action_text(&"interact_primary", "E") if stored_item != null and _can_cut(stored_item.data) else ""
+func get_primary_prompt(player: Node) -> String:
+	return "[按住 %s] 切割" % InputPrompt.action_text(&"interact_primary", "E") if work_action(player) == &"chop" else ""
+
+
+func work_action(_player: Node) -> StringName:
+	return &"chop" if stored_item != null and _can_cut(stored_item.data) and not stored_item.data.is_rotten() else &""
 
 
 func begin_primary_interaction(player: Node) -> bool:
-	if stored_item == null or not _can_cut(stored_item.data):
+	if work_action(player) == &"":
 		player.notify_feedback("需要先放入可切割的牛肉")
 		return false
 	var duration := prototype_first_cut_time

@@ -1,6 +1,8 @@
-# Codex write test
 class_name MainMenu
 extends Control
+
+const TitleArt := preload("res://Scripts/menu/ember_title.gd")
+const Hearth := preload("res://Scripts/prototype_0_1/ui/hearth_hud.gd")
 
 const GAMEPLAY_SCENE := "res://Scenes/prototype_0_1/main.tscn"
 
@@ -35,6 +37,13 @@ func _ready() -> void:
 		settings_button,
 		exit_button,
 	]
+	$Background.add_child(TitleArt.new())
+	TitleArt.decorate(self, _main_buttons)
+	for dialog in [online_modal, exit_modal]:
+		var panel := dialog.get_node("Center/Panel") as PanelContainer
+		panel.add_theme_stylebox_override("panel", Hearth.frame(Hearth.BRASS, Hearth.PLUM, 32, 26))
+		for option in panel.find_children("*", "Button", true, false):
+			Hearth.style_button(option)
 	single_player_button.pressed.connect(_start_single_player)
 	multiplayer_button.pressed.connect(_show_online_modal)
 	test_hall_button.pressed.connect(_start_test_hall)

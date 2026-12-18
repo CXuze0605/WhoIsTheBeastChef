@@ -23,16 +23,28 @@ func _ready() -> void:
 
 func _draw() -> void:
 	var radius := config.crispy_trap_radius if config != null else 34.0
-	draw_circle(Vector2.ZERO, radius, Color(0.64, 0.39, 0.18, 0.18))
-	for index in 8:
-		var angle := TAU * float(index) / 8.0
-		var p := Vector2.RIGHT.rotated(angle) * radius * 0.72
-		draw_line(p - Vector2(5, 3), p + Vector2(5, 3), Color("bc6c25"), 3.0)
+	draw_circle(Vector2.ZERO, radius, Color("50201f38"))
+	var hot := arm_left <= 0.0
+	var tint := CombatArtCatalog.EMBER if hot else CombatArtCatalog.GOLD
+	draw_arc(Vector2.ZERO, radius, 0, TAU, 36, Color(tint, 0.73), 2)
+	for i in 10:
+		var angle := i * 2.4
+		var p := Vector2.from_angle(angle) * radius * (0.26 + (i % 3) * 0.2)
+		draw_set_transform(p.round(), angle * 2.0)
+		draw_rect(Rect2(-6, -5, 12, 10), CombatArtCatalog.INK)
+		draw_rect(Rect2(-4, -3, 8, 6), Color("bf5927"))
+		draw_rect(Rect2(-4, -3, 8, 3), CombatArtCatalog.GOLD)
+		draw_rect(Rect2(0, -3, 2, 2), CombatArtCatalog.CREAM)
+	draw_set_transform(Vector2.ZERO)
+	if hot:
+		CombatArtCatalog.spark(self, Vector2.ZERO, 8, CombatArtCatalog.CREAM)
 
 
 func _physics_process(delta: float) -> void:
 	if triggered or config == null:
 		return
+	if arm_left > 0.0:
+		queue_redraw()
 	arm_left = maxf(0.0, arm_left - delta)
 	if owner_player != null and is_instance_valid(owner_player):
 		if global_position.distance_to(owner_player.global_position) > config.crispy_trap_radius + 12.0:

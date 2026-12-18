@@ -2,7 +2,7 @@ class_name CookbookUI
 extends Control
 
 # 烹饪大典 UI —— 书本形态菜谱（封面 → 羊皮纸双页 → 翻页浏览）
-# 全部由代码构建：不依赖场景文件，纸张/皮革纹理运行时生成一次并缓存。
+const Porcelain := preload("res://Scripts/prototype_0_1/core/porcelain.gd")
 
 # --- 书卷调色板 ---
 const INK := Color("#3a2a1a")
@@ -23,7 +23,7 @@ const FLIP_TIME := 0.26
 const DISH_ICON_FRAME_SIZE := Vector2(150.0, 100.0)
 
 static var _parchment_cache: Dictionary = {}
-static var _leather_cache: Texture2D
+static var _icon_offsets: Dictionary = {}
 
 var _dish_list: Array = []
 var _selected_index: int = 0
@@ -115,7 +115,7 @@ func _recenter_book() -> void:
 	scale = maxf(scale, 0.4)
 	_book.pivot_offset = Vector2(BOOK_W, BOOK_H) * 0.5
 	_book.scale = Vector2(scale, scale)
-	_book.position = (vp - Vector2(BOOK_W, BOOK_H) * scale) * 0.5
+	_book.position = (vp - _book.size) * 0.5
 
 
 # --- 封面 ---
@@ -141,72 +141,32 @@ func _build_cover() -> void:
 	_cover.add_child(face)
 
 	var leather := TextureRect.new()
-	leather.texture = _get_leather_texture()
-	leather.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	leather.texture = preload("res://Assets/Ember/cover.png")
+	leather.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	leather.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.add_child(leather)
 
-	var inner := PanelContainer.new()
-	inner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	inner.add_theme_stylebox_override("panel", _style(Color(0, 0, 0, 0), 12, Color(GOLD, 0.55), 1))
-	face.add_child(inner)
-
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 56)
-	margin.add_theme_constant_override("margin_right", 56)
-	margin.add_theme_constant_override("margin_top", 44)
-	margin.add_theme_constant_override("margin_bottom", 36)
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	face.add_child(margin)
-
 	var vbox := VBoxContainer.new()
-	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	margin.add_child(vbox)
-
-	vbox.add_child(_make_ornament(GOLD))
-
-	var title := Label.new()
-	title.text = "烹饪大典"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 56)
-	title.add_theme_color_override("font_color", GOLD)
-	vbox.add_child(title)
-
-	var sub := Label.new()
-	sub.text = "《谁是大厨生》· 食谱手记"
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.add_theme_font_size_override("font_size", 20)
-	sub.add_theme_color_override("font_color", Color("#d8c39a"))
-	vbox.add_child(sub)
-
-	vbox.add_child(_make_ornament(GOLD))
-
-	var badge_row := HBoxContainer.new()
-	badge_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	badge_row.add_theme_constant_override("separation", 10)
-	var methods := ["炒", "煮", "炸", "煎"]
-	for m in methods:
-		badge_row.add_child(_make_badge(m, Color("#d9b26a"), INK))
-	vbox.add_child(badge_row)
-
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vbox.add_child(spacer)
+	vbox.alignment = BoxContainer.ALIGNMENT_END
+	vbox.add_theme_constant_override("separation", 4)
+	face.add_child(vbox)
 
 	var hint := Label.new()
-	hint.text = "—  点击翻开  —"
+	hint.text = "◆   点击翻开   ◆"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 18)
-	hint.add_theme_color_override("font_color", Color("#cbb07c"))
+	hint.add_theme_color_override("font_color", Color("#ffe49b"))
 	vbox.add_child(hint)
 
 	var footer := Label.new()
 	footer.text = "已收录料理 × %d" % _dish_list.size()
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	footer.add_theme_font_size_override("font_size", 14)
-	footer.add_theme_color_override("font_color", Color("#a88e62"))
+	footer.add_theme_color_override("font_color", Color("#f6c57a"))
 	vbox.add_child(footer)
+	var bottom_margin := Control.new()
+	bottom_margin.custom_minimum_size.y = 62
+	vbox.add_child(bottom_margin)
 
 	# 透明整面按钮：点击任意处翻开书
 	_cover_open_button = Button.new()
@@ -324,7 +284,7 @@ func _build_spread() -> void:
 	var right_margin := MarginContainer.new()
 	right_margin.add_theme_constant_override("margin_left", 22)
 	right_margin.add_theme_constant_override("margin_right", 30)
-	right_margin.add_theme_constant_override("margin_top", 22)
+	right_margin.add_theme_constant_override("margin_top", 50)
 	right_margin.add_theme_constant_override("margin_bottom", 16)
 	right_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_right_page.add_child(right_margin)
@@ -342,7 +302,7 @@ func _build_spread() -> void:
 	# 书脊
 	var spine := ColorRect.new()
 	spine.name = "Spine"
-	spine.color = Color(0.14, 0.08, 0.04, 0.9)
+	spine.color = Color("#682b23")
 	spine.position = Vector2((BOOK_W - 14) * 0.5 - 4.0, 6)
 	spine.size = Vector2(8, BOOK_H - 64)
 	_spread.add_child(spine)
@@ -434,6 +394,7 @@ func _build_toc_rows() -> void:
 		row.add_child(pad)
 
 		var hbox := HBoxContainer.new()
+		hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hbox.add_theme_constant_override("separation", 8)
 		pad.add_child(hbox)
@@ -446,6 +407,15 @@ func _build_toc_rows() -> void:
 		num.add_theme_color_override("font_color", INK_FAINT)
 		hbox.add_child(num)
 
+		var image := TextureRect.new()
+		image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		image.custom_minimum_size = Vector2(38, 34)
+		image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		if unlocked:
+			image.texture = resolve_dish_texture(dish)
+		hbox.add_child(image)
+
 		var name := Label.new()
 		name.text = dish.display_name if unlocked else "？？？"
 		name.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -455,10 +425,10 @@ func _build_toc_rows() -> void:
 		hbox.add_child(name)
 
 		var mark := Label.new()
-		mark.text = "·" if unlocked else "锁"
+		mark.text = "◆" if unlocked else "锁"
 		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		mark.add_theme_font_size_override("font_size", 14)
-		mark.add_theme_color_override("font_color", Color("#5a8a5a") if unlocked else LOCKED)
+		mark.add_theme_color_override("font_color", Color("#537d66") if unlocked else LOCKED)
 		hbox.add_child(mark)
 
 		_toc_rows.append(row)
@@ -470,7 +440,7 @@ func _update_toc_highlight() -> void:
 		if row == null:
 			continue
 		if i == _selected_index:
-			row.add_theme_stylebox_override("panel", _style(Color(0.45, 0.28, 0.12, 0.22), 6))
+			row.add_theme_stylebox_override("panel", _style(Color(0.75, 0.36, 0.12, 0.24), 6))
 		else:
 			row.add_theme_stylebox_override("panel", _style(Color(0, 0, 0, 0), 6))
 	if _toc_scroll != null and _selected_index < _toc_rows.size():
@@ -568,12 +538,14 @@ func _show_detail(index: int) -> void:
 	name_label.text = dish.display_name
 	if test_hall and not unlocked:
 		name_label.text += "（试炼厅预览）"
-	name_label.add_theme_font_size_override("font_size", 28)
+	name_label.add_theme_font_size_override("font_size", 25)
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name_label.add_theme_color_override("font_color", INK)
 	title_box.add_child(name_label)
 
-	var tags := HBoxContainer.new()
-	tags.add_theme_constant_override("separation", 8)
+	var tags := HFlowContainer.new()
+	tags.add_theme_constant_override("h_separation", 5)
+	tags.add_theme_constant_override("v_separation", 4)
 	title_box.add_child(tags)
 
 	tags.add_child(_make_badge(dish.cooking_method, Color("#d9b26a"), INK))
@@ -593,7 +565,7 @@ func _show_detail(index: int) -> void:
 	_add_section(_right_content, "实战心得", dish.tips)
 
 	var footnote := Label.new()
-	footnote.text = "· 数值为当前原型配置，以实际战斗为准 ·"
+	footnote.text = "◆     食  谱  手  记     ◆"
 	footnote.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	footnote.add_theme_font_size_override("font_size", 12)
 	footnote.add_theme_color_override("font_color", INK_FAINT)
@@ -763,12 +735,6 @@ static func _style(bg: Color, radius: float, border_color: Color = Color.TRANSPA
 
 # --- 运行时纹理（一次性生成并缓存） ---
 
-static func _get_leather_texture() -> Texture2D:
-	if _leather_cache == null:
-		_leather_cache = _make_material_texture(224, Color(0.24, 0.14, 0.08), 0.05, 42)
-	return _leather_cache
-
-
 static func _get_parchment_texture(seed_value: int) -> Texture2D:
 	if not _parchment_cache.has(seed_value):
 		_parchment_cache[seed_value] = _make_material_texture(192, Color(0.94, 0.88, 0.74), 0.028, seed_value)
@@ -793,8 +759,8 @@ static func _make_material_texture(size: int, base: Color, noise_strength: float
 	# 边缘暗化（纸张受潮 / 皮革压痕）
 	var edge := maxi(10, size / 6)
 	for i in edge:
-		var t := float(i) / float(edge)
-		var dark := 1.0 - 0.16 * (t * t)
+		var t := 1.0 - float(i) / float(edge)
+		var dark := 1.0 - 0.07 * (t * t)
 		var c := Color(base.r * dark, base.g * dark, base.b * dark)
 		img.fill_rect(Rect2i(i, 0, 1, size), c)
 		img.fill_rect(Rect2i(size - 1 - i, 0, 1, size), c)
@@ -807,6 +773,9 @@ static func _make_material_texture(size: int, base: Color, noise_strength: float
 static func resolve_dish_texture(dish: CookbookCatalog.DishEntry) -> Texture2D:
 	if dish == null:
 		return null
+	var illustration := Porcelain.dish(dish.recipe_id)
+	if illustration:
+		return illustration
 	var key := String(dish.art_key)
 	var candidates: Array[String] = [key]
 	if not key.ends_with("_plated"):
@@ -829,6 +798,8 @@ static func resolve_dish_texture(dish: CookbookCatalog.DishEntry) -> Texture2D:
 static func get_dish_icon_shift(texture: Texture2D) -> Vector2:
 	if texture == null:
 		return Vector2.ZERO
+	if _icon_offsets.has(texture):
+		return _icon_offsets[texture]
 	var image := texture.get_image()
 	if image == null or image.is_empty():
 		return Vector2.ZERO
@@ -841,4 +812,5 @@ static func get_dish_icon_shift(texture: Texture2D) -> Vector2:
 		DISH_ICON_FRAME_SIZE.x / float(image.get_width()),
 		DISH_ICON_FRAME_SIZE.y / float(image.get_height())
 	)
-	return (image_center - content_center) * fit_scale
+	_icon_offsets[texture] = (image_center - content_center) * fit_scale
+	return _icon_offsets[texture]

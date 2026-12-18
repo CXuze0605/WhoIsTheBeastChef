@@ -229,8 +229,8 @@ func _test_actual_cabinet_and_modal_input() -> void:
 	_expect(
 		cabinet.lobby_unlimited
 		and cabinet.storage.width == 20
-		and cabinet.storage.height == 40
-		and cabinet.storage.width * cabinet.storage.height == 800
+		and cabinet.storage.height == 80
+		and cabinet.storage.width * cabinet.storage.height == 1600
 		and lobby_types.size() == cabinet.get_all_item_types().size()
 		and cabinet.storage.get_items().size() == lobby_types.size()
 		and lobby_types.all(func(item_type: int): return cabinet._find_item(item_type) != null),
@@ -256,14 +256,14 @@ func _test_actual_cabinet_and_modal_input() -> void:
 	_expect(
 		ui.cabinet_scroll.visible
 		and ui.cabinet_view.cell_size == 32.0
-		and ui.cabinet_view.custom_minimum_size == Vector2(640.0, 1280.0)
-		and ui.cabinet_title_label.text == "20×40 测试目录（滚动查看·取走后自动补充）",
-		"Cabinet UI: the 20x40 lobby catalog must use a scrollable 640x1280 grid and the exact test-tool title"
+		and ui.cabinet_view.custom_minimum_size == Vector2(640.0, 2560.0)
+		and ui.cabinet_title_label.text == "20×80 测试目录（滚动查看·取走后自动补充）",
+		"Cabinet UI: the 20x80 lobby catalog must use a scrollable 640x2560 grid and the exact test-tool title"
 	)
 	await process_frame
 	ui.cabinet_scroll.scroll_vertical = 100000
 	await process_frame
-	_expect(ui.cabinet_scroll.scroll_vertical > 640, "Cabinet UI: vertical scrolling must reach the lower half containing rows 21-40")
+	_expect(ui.cabinet_scroll.scroll_vertical > 1280, "Cabinet UI: vertical scrolling must reach the lower half containing rows 41-80")
 	ui.cabinet_scroll.scroll_vertical = 0
 	await process_frame
 	var cabinet_tomahawk := cabinet._find_item(ItemData.ItemType.TOMAHAWK_STEAK)
@@ -394,11 +394,13 @@ func _test_actual_cabinet_and_modal_input() -> void:
 		"Cabinet: starting formal service must replace the unlimited lobby catalog with centralized finite run stock"
 	)
 	manager.return_to_lobby()
+	# WaveManager defers the full catalog until the kitchen has rendered twice.
+	await process_frame
 	await process_frame
 	_expect(
 		cabinet.lobby_unlimited
 		and cabinet.storage.width == 20
-		and cabinet.storage.height == 40
+		and cabinet.storage.height == 80
 		and cabinet.storage.get_items().size() == lobby_types.size()
 		and lobby_types.all(func(item_type: int): return cabinet._find_item(item_type) != null),
 		"Cabinet: returning to the free lobby must restore the complete unlimited test catalog"

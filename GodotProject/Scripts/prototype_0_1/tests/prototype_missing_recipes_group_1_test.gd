@@ -266,9 +266,9 @@ func _test_lobby_catalog_and_perfect_samples() -> void:
 	cabinet.configure_lobby_unlimited_catalog()
 	_expect(
 		cabinet.storage.width == 20
-		and cabinet.storage.height == 40
+		and cabinet.storage.height == 80
 		and cabinet.storage.get_items().size() == ItemData.ItemType.size(),
-		"Group 1 cabinet: 20x40 test catalog must contain one instance of every current ItemType"
+		"Group 1 cabinet: 20x80 test catalog must contain one instance of every current ItemType"
 	)
 	for plated_type in [
 		ItemData.ItemType.PLATED_FRIED_WHITE_RICE,

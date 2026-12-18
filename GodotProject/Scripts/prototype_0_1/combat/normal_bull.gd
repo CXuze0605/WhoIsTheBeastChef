@@ -50,7 +50,12 @@ func _ready() -> void:
 	visual_animator.set_direction(direction)
 
 
+func _draw() -> void:
+	CombatArtCatalog.draw_bull_wake(self, direction, traveled_distance / maxf(1, config.normal_bull_speed), 1.0)
+
+
 func _physics_process(delta: float) -> void:
+	queue_redraw()
 	var movement := direction * config.normal_bull_speed * delta
 	global_position += movement
 	traveled_distance += movement.length()

@@ -47,9 +47,15 @@ func _ready() -> void:
 	combat_statuses = CombatStatusController.ensure_on(self)
 	placeholder = PlaceholderVisual.new()
 	add_child(placeholder)
-	var art_key: StringName = &"friendly_dummy" if combat_faction == CombatRules.Faction.FRIENDLY else &"enemy_dummy"
-	PrototypeArtCatalog.apply_to(placeholder, art_key)
-	placeholder.configure(Vector2(74.0, 64.0), _get_color(), debug_title, _health_text())
+	placeholder.set_art(_training_post(combat_faction == CombatRules.Faction.FRIENDLY))
+	placeholder.configure(Vector2(120, 100), _get_color(), debug_title)
+	placeholder.art_sprite.scale = Vector2(2, 2)
+	placeholder.title_label.position = Vector2(-60, 51)
+	placeholder.title_label.size = Vector2(120, 23)
+	placeholder.status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	placeholder.status_label.position = Vector2(-60, 74)
+	placeholder.status_label.size = Vector2(120, 24)
+	placeholder.set_status(_health_text())
 
 
 func _physics_process(delta: float) -> void:
@@ -65,11 +71,19 @@ func _physics_process(delta: float) -> void:
 			auto_attack_cooldown = maxf(0.05, auto_attack_interval)
 	queue_redraw()
 	if placeholder != null:
-		placeholder.set_color(Color.WHITE if hit_flash_time > 0.0 else _get_color())
+		var flash := clampf(hit_flash_time / 0.12, 0.0, 1.0)
+		placeholder.art_sprite.modulate = Color.WHITE.lerp(Color(1.9, 1.7, 1.35), flash)
+		placeholder.art_sprite.position.y = -roundf(sin(flash * PI) * 5.0)
 		placeholder.set_status(_health_text())
 
 
 func _draw() -> void:
+	for row in 5:
+		var half_width: int = [18, 30, 34, 30, 18][row]
+		draw_rect(Rect2(-half_width, 38 + row * 2, half_width * 2, 2), Color("211b2966"))
+	if current_health < max_health:
+		draw_rect(Rect2(-34, -58, 68, 9), Color("211b29"))
+		draw_rect(Rect2(-32, -56, roundf(64.0 * current_health / maxf(1.0, max_health)), 5), _get_color())
 	if not auto_attack_available or not auto_attack_enabled or not lobby_active:
 		return
 	var range_color := Color(1.0, 0.35, 0.25, 0.72)
@@ -224,13 +238,77 @@ func set_lobby_active(active: bool) -> void:
 func _health_text() -> String:
 	var effect_text := ""
 	if status_effects != null and not status_effects.active_effects.is_empty():
-		effect_text += " · 状态：%s" % status_effects.get_effects_text()
+		effect_text += "\n状态：%s" % status_effects.get_effects_text()
 	if combat_faction == CombatRules.Faction.FRIENDLY and (not is_zero_approx(external_aim_sway_angle) or not is_zero_approx(external_sneeze_offset)):
-		effect_text += " · 芥末瞄准干扰"
+		effect_text += "\n芥末瞄准干扰"
 	if auto_attack_available:
-		effect_text += " · 自动攻击：%s" % ("开" if auto_attack_enabled else "关")
+		effect_text += "\n自动攻击：%s" % ("开" if auto_attack_enabled else "关")
 	return "HP %.0f / %.0f%s" % [current_health, max_health, effect_text]
 
 
 func _get_color() -> Color:
 	return Color("bd4b4b") if combat_faction == CombatRules.Faction.ENEMY else Color("4fa36c")
+
+
+# A lacquered bamboo sparring post. The hat, sash and target share team colors.
+static func _training_post(friendly: bool) -> ImageTexture:
+	var ink := Color("211b29")
+	var paint := Color("37908a") if friendly else Color("c34436")
+	var trim := Color("85edbd") if friendly else Color("ff8552")
+	var shade := Color("185364") if friendly else Color("782436")
+	var straw := Color("ffcb77")
+	var cream := Color("fff0bf")
+	var wood := Color("ad5c36")
+	var dark := Color("603040")
+	var image := Image.create(40, 48, false, Image.FORMAT_RGBA8)
+	# Mirrored silhouette with asymmetrical wood grain and light from upper left.
+	for index in 2:
+		var x := 7 + 15 * index
+		image.fill_rect(Rect2i(x, 40, 11, 6), ink)
+		image.fill_rect(Rect2i(x + 1, 41, 9, 3), wood)
+		image.fill_rect(Rect2i(x + 1, 41, 7, 1), straw)
+		image.fill_rect(Rect2i(x + 2, 32, 8, 10), ink)
+		image.fill_rect(Rect2i(x + 3, 33, 6, 8), dark)
+		image.fill_rect(Rect2i(x + 4, 35, 2, 6), wood)
+		image.fill_rect(Rect2i(x + 3, 37, 6, 2), straw)
+	image.fill_rect(Rect2i(1, 18, 38, 9), ink)
+	image.fill_rect(Rect2i(2, 19, 36, 6), wood)
+	image.fill_rect(Rect2i(3, 19, 32, 1), straw)
+	for x in [3, 32]:
+		image.fill_rect(Rect2i(x, 17, 5, 10), ink)
+		image.fill_rect(Rect2i(x + 1, 18, 3, 8), shade)
+		image.fill_rect(Rect2i(x + 1, 19, 3, 5), paint)
+		image.fill_rect(Rect2i(x + 1, 19, 3, 1), trim)
+	image.fill_rect(Rect2i(12, 7, 16, 11), ink)
+	image.fill_rect(Rect2i(13, 10, 14, 6), wood)
+	image.fill_rect(Rect2i(14, 11, 11, 5), straw)
+	for x in [16, 22]:
+		image.fill_rect(Rect2i(x, 12, 2, 3), ink)
+	image.fill_rect(Rect2i(11, 16, 18, 4), ink)
+	image.fill_rect(Rect2i(12, 17, 16, 2), paint)
+	for row in 9:
+		var half_width := 3 + row + floori(row * 0.6)
+		image.fill_rect(Rect2i(20 - half_width, 1 + row, half_width * 2, 2), ink)
+		if row == 0 or row == 8:
+			continue
+		image.fill_rect(Rect2i(22 - half_width, 1 + row, half_width * 2 - 4, 1), wood)
+		image.fill_rect(Rect2i(22 - half_width, 1 + row, half_width - 1, 1), straw)
+		image.set_pixel(19 - row, 1 + row, cream)
+		image.set_pixel(19 + row, 1 + row, dark)
+	image.fill_rect(Rect2i(7, 8, 26, 1), paint)
+	image.fill_rect(Rect2i(9, 8, 10, 1), trim)
+	# Bullseye, bevel and lower rim.
+	var rings := [trim, paint, paint, cream, cream, paint, paint, cream, cream, straw, wood, ink]
+	for y in range(-12, 14):
+		for x in range(-12, 12):
+			var distance := floori(Vector2(x + 0.5, y + 0.5).length())
+			if distance < rings.size():
+				var color: Color = rings[distance]
+				if distance == 10:
+					color = straw if x + y < 0 else dark
+				elif distance == 6 and x + y > 1:
+					color = shade
+				image.set_pixel(20 + x, 26 + y, color)
+			elif Vector2(x + 0.5, y - 1.5).length() < 12:
+				image.set_pixel(20 + x, 26 + y, ink if distance > 12 else dark)
+	return ImageTexture.create_from_image(image)

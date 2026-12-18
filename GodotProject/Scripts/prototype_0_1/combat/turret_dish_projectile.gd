@@ -50,6 +50,8 @@ func _draw() -> void:
 	elif mode == Mode.BEEF_SINGLE:
 		key = &"beef_projectile"
 	var texture := CombatArtCatalog.get_texture(key)
+	var tint: Color = [CombatArtCatalog.GOLD, CombatArtCatalog.JADE, CombatArtCatalog.EMBER][mode]
+	CombatArtCatalog.draw_trail(self, tint, 11)
 	draw_texture_rect(texture, Rect2(Vector2(-13.0, -13.0), Vector2(26.0, 26.0)), false)
 
 

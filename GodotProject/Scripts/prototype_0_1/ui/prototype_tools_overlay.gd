@@ -1,6 +1,8 @@
 class_name PrototypeToolsOverlay
 extends CanvasLayer
 
+const Hearth := preload("res://Scripts/prototype_0_1/ui/hearth_hud.gd")
+
 signal exit_run_confirmed
 
 enum Mode {
@@ -317,7 +319,7 @@ func _build_pause_ui() -> void:
 	add_child(pause_root)
 	_add_fullscreen_dim(pause_root)
 
-	pause_panel = _make_panel(Vector2(430.0, 390.0), Vector2(425.0, 165.0))
+	pause_panel = _make_panel(Vector2(430.0, 460.0), Vector2(425.0, 130.0))
 	pause_root.add_child(pause_panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 18)
@@ -440,10 +442,11 @@ func _make_panel(panel_size: Vector2, panel_position: Vector2) -> PanelContainer
 	panel.position = panel_position
 	panel.size = panel_size
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("20252e")
-	style.border_color = Color("ffd166")
-	style.set_border_width_all(4)
-	style.set_corner_radius_all(14)
+	style.bg_color = Hearth.PLUM
+	style.border_color = Hearth.BRASS
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(8)
+	style.corner_detail = 1
 	style.content_margin_left = 34.0
 	style.content_margin_right = 34.0
 	style.content_margin_top = 28.0
@@ -467,6 +470,7 @@ func _make_button(text: String) -> Button:
 	button.text = text
 	button.custom_minimum_size = Vector2(0.0, 54.0)
 	button.add_theme_font_size_override("font_size", 20)
+	Hearth.style_button(button)
 	return button
 
 

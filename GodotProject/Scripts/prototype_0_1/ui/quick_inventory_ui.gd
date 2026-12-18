@@ -1,6 +1,12 @@
 class_name QuickInventoryUI
 extends CanvasLayer
 
+const Hearth := preload("res://Scripts/prototype_0_1/ui/hearth_hud.gd")
+const SLOT_SIZE := Vector2(90, 72)
+const SLOT_GAP := 6
+var slot_keys: Array[Label] = []
+var empty_marks: Array[TextureRect] = []
+
 @export var player_path: NodePath
 
 var player: PrototypePlayer
@@ -35,48 +41,54 @@ func _process(_delta: float) -> void:
 		var style := selected_style if selected else normal_style
 		if is_active_armor:
 			style = selected_armor_style if selected else armor_style
-		slot_panels[slot_index].add_theme_stylebox_override("panel", style)
+		var panel := slot_panels[slot_index]
+		if panel.get_theme_stylebox("panel") != style:
+			panel.add_theme_stylebox_override("panel", style)
+			panel.position.y = -5.0 if selected else 0.0
+			slot_keys[slot_index].modulate = Hearth.AMBER if selected else Color("cdb69f")
+			empty_marks[slot_index].modulate = Hearth.AMBER if selected else Color("706173")
+			slot_labels[slot_index].modulate = Hearth.AMBER if selected else Hearth.CREAM
 
 
 func _build_ui() -> void:
-	var column := VBoxContainer.new()
-	column.position = Vector2(100.0, 540.0)
-	column.size = Vector2(752.0, 116.0)
-	column.add_theme_constant_override("separation", 4)
-	add_child(column)
-
-	var hint := Label.new()
-	hint.text = "Prototype 五格快捷栏 · 鼠标滚轮 / 数字键 1—5 切换"
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_color_override("font_color", Color("d7e3fc"))
-	hint.add_theme_color_override("font_outline_color", Color("202027"))
-	hint.add_theme_constant_override("outline_size", 3)
-	column.add_child(hint)
-
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	column.add_child(row)
+	# Use offsets, so item names and stack counts never resize the entire bar.
+	var width := SLOT_SIZE.x * QuickInventory.SLOT_COUNT + SLOT_GAP * (QuickInventory.SLOT_COUNT - 1)
+	var bar := Control.new()
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bar)
+	bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	bar.offset_left = -width * 0.5
+	bar.offset_right = width * 0.5
+	bar.offset_top = -SLOT_SIZE.y - 18
+	bar.offset_bottom = -18
 	for slot_index in QuickInventory.SLOT_COUNT:
 		var panel := PanelContainer.new()
 		panel.name = "Slot%d" % (slot_index + 1)
-		panel.custom_minimum_size = Vector2(144.0, 80.0)
-		row.add_child(panel)
+		panel.position = Vector2(slot_index * (SLOT_SIZE.x + SLOT_GAP), 0)
+		panel.size = SLOT_SIZE
+		panel.mouse_filter = Control.MOUSE_FILTER_PASS
+		bar.add_child(panel)
 		slot_panels.append(panel)
-		var stack := VBoxContainer.new()
-		stack.alignment = BoxContainer.ALIGNMENT_CENTER
-		stack.add_theme_constant_override("separation", 1)
-		panel.add_child(stack)
+		var face := Control.new()
+		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_child(face)
+		var key := Hearth.badge(face, str(slot_index + 1), Color.WHITE, 14)
+		key.position = Vector2(1, 0)
+		key.size = Vector2(16, 18)
+		slot_keys.append(key)
+
+		var mark := Hearth.icon("empty", Color.WHITE)
+		mark.position = Vector2(29, 20)
+		face.add_child(mark)
+		empty_marks.append(mark)
 		var icon_panel := PanelContainer.new()
-		icon_panel.custom_minimum_size = Vector2(112.0, 52.0)
+		icon_panel.position = Vector2(17, 0)
+		icon_panel.size = Vector2(48, 46)
+		icon_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var icon_style := StyleBoxFlat.new()
-		icon_style.bg_color = Color("151820")
-		icon_style.set_corner_radius_all(4)
-		icon_style.content_margin_left = 4.0
-		icon_style.content_margin_right = 4.0
-		icon_style.content_margin_top = 2.0
-		icon_style.content_margin_bottom = 2.0
+		icon_style.bg_color = Color.TRANSPARENT
 		icon_panel.add_theme_stylebox_override("panel", icon_style)
-		stack.add_child(icon_panel)
+		face.add_child(icon_panel)
 		slot_icon_styles.append(icon_style)
 		var icon := TextureRect.new()
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -85,12 +97,11 @@ func _build_ui() -> void:
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		icon_panel.add_child(icon)
 		slot_icons.append(icon)
-		var label := Label.new()
-		label.custom_minimum_size = Vector2(0.0, 20.0)
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		label.add_theme_font_size_override("font_size", 13)
-		stack.add_child(label)
+		var label := Hearth.badge(face, "", Color.WHITE, 12)
+		label.position = Vector2(0, 45)
+		label.size = Vector2(82, 19)
+		label.clip_text = true
+		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		slot_labels.append(label)
 
 
@@ -101,23 +112,32 @@ func _refresh_slot_content(slot_index: int, item: CarryableItem) -> void:
 	if item == null or not is_instance_valid(item) or item.data == null:
 		icon.texture = null
 		icon.modulate = Color.WHITE
-		icon_style.bg_color = Color("151820")
-		label.text = "%d · 空" % (slot_index + 1)
-		label.tooltip_text = "空格"
+		icon_style.bg_color = Color.TRANSPARENT
+		empty_marks[slot_index].visible = true
+		label.text = ""
+		slot_panels[slot_index].tooltip_text = "空格 · 滚轮或数字键切换"
 		return
-	var art_key := ItemCatalog.get_art_key_for_data(item.data)
-	var texture := PrototypeArtCatalog.TEXTURES.get(art_key) as Texture2D
+	var texture := PrototypeArtCatalog.item_texture(item.data)
 	icon.texture = texture
 	icon.modulate = _get_freshness_modulate(item.data)
-	icon_style.bg_color = Color("151820") if texture != null else ItemCatalog.get_item_color(item.data.item_type).darkened(0.42)
+	empty_marks[slot_index].visible = false
+	icon_style.bg_color = Color.TRANSPARENT if texture != null else ItemCatalog.get_item_color(item.data.item_type).darkened(0.42)
 	var count_text := " ×%d" % item.data.stack_count if item.data.is_stackable else ""
 	if item.data.is_reusable_resource_container():
 		count_text = " %d/%d" % [item.data.remaining_portions, item.data.max_remaining_portions]
 	var freshness_badge := ""
 	if item.data.is_perishable() or item.data.item_type == ItemData.ItemType.ROTTEN_WASTE:
-		freshness_badge = " · %s" % item.data.get_freshness_text()
-	label.text = "%d%s%s" % [slot_index + 1, count_text, freshness_badge] if texture != null else "%d · %s%s%s" % [slot_index + 1, item.data.display_name, count_text, freshness_badge]
-	label.tooltip_text = item.get_debug_description()
+		freshness_badge = "  " + item.data.get_freshness_text()
+	var footer := (count_text + freshness_badge).strip_edges()
+	if item.data.item_type == ItemData.ItemType.PLATED_TOMAHAWK_STEAK and item.data.quality == ItemData.Quality.PERFECT:
+		footer = "完美 · " + footer if not footer.is_empty() else "完美"
+	if texture == null:
+		footer = item.data.display_name + count_text + freshness_badge
+	elif item.data.is_combat_dish and footer.is_empty():
+		footer = "%d / %d" % [item.data.current_durability, item.data.max_durability]
+	label.text = footer
+	icon.get_parent().position.y = 9 if footer.is_empty() else 0
+	slot_panels[slot_index].tooltip_text = item.get_debug_description()
 
 
 func _get_freshness_modulate(data: ItemData) -> Color:
@@ -134,18 +154,13 @@ func _get_freshness_modulate(data: ItemData) -> Color:
 
 
 func _make_slot_style(selected: bool) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("576574") if selected else Color("252a33")
-	style.border_color = Color("ffd166") if selected else Color("6c757d")
-	style.set_border_width_all(4 if selected else 2)
-	style.set_corner_radius_all(6)
+	var style := Hearth.frame(Hearth.AMBER if selected else Color("976d52"), Color("513033") if selected else Hearth.PLUM, 4, 4)
+	style.set_border_width_all(3 if selected else 2)
 	return style
 
 
 func _make_armor_slot_style(selected: bool) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("4b4030") if selected else Color("332d25")
-	style.border_color = Color("5eead4")
-	style.set_border_width_all(4 if selected else 3)
-	style.set_corner_radius_all(6)
+	var style := _make_slot_style(selected)
+	style.bg_color = Color("234449")
+	style.border_color = Hearth.AMBER if selected else Hearth.JADE
 	return style

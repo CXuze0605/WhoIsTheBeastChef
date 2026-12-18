@@ -57,7 +57,7 @@ func set_held(anchor: Node2D) -> void:
 	scale = DEFAULT_HELD_SCALE
 	z_index = 20
 	_apply_default_visual_pose()
-	if _is_tomahawk_weapon():
+	if placeholder.has_art:
 		placeholder.set_text_visible(false)
 
 
@@ -83,6 +83,13 @@ func set_stored(container: Node, local_position: Vector2) -> void:
 	scale = Vector2(0.58, 0.58)
 	z_index = 5
 	_apply_default_visual_pose()
+	if container is Interactable:
+		placeholder.set_text_visible(not placeholder.has_art)
+		if self is CookwareItem and container.has_node("CounterSkin"):
+			placeholder.hide()
+		elif container is CuttingBoard or container is MarinatingStation:
+			placeholder.position.y = -10
+			placeholder.set_art_transform(1.35 if is_zero_approx(local_position.x) else 0.95)
 
 
 func release_to_world(world: Node, world_position: Vector2) -> void:
@@ -100,8 +107,17 @@ func release_to_world(world: Node, world_position: Vector2) -> void:
 func update_held_pose(facing_direction: Vector2) -> void:
 	if placeholder == null:
 		return
+	# The ownership anchor stays on the interaction plane. Move only the
+	# illustration to the chef's hands, including when facing the camera.
+	var grip := Vector2(32.0 * facing_direction.x, -42.0 + 9.0 * facing_direction.y)
+	if absf(facing_direction.x) < 0.25:
+		grip.x = 21.0
+	if _is_tomahawk_weapon():
+		# Fallback for standalone item previews. Gameplay uses baked action cels.
+		grip += facing_direction * 23.0
+	placeholder.position = ((grip - get_parent().position) / scale).round()
 	if not _is_tomahawk_weapon():
-		placeholder.set_art_transform()
+		placeholder.set_art_transform(1.45 if placeholder.has_art else 1.0)
 		return
 	# The source art points toward local up. Rotate its steak head outward while
 	# keeping the long bone close to the player's hand, so it reads as an axe.
@@ -114,6 +130,8 @@ func update_held_pose(facing_direction: Vector2) -> void:
 func _apply_default_visual_pose() -> void:
 	if placeholder == null:
 		return
+	placeholder.visible = show_placeholder_art
+	placeholder.position = Vector2.ZERO
 	placeholder.set_art_transform()
 	placeholder.set_text_visible(true)
 
@@ -130,11 +148,27 @@ func mark_as_loot_drop() -> void:
 	loot_pickup_counted = false
 	add_to_group("loot_drop")
 	refresh_visual()
+	z_index = -2
+	if placeholder != null:
+		placeholder.set_text_visible(not placeholder.has_art)
+	queue_redraw()
+
+
+func _draw() -> void:
+	if not is_loot_drop or not pickup_enabled:
+		return
+	draw_set_transform(Vector2(0, 12), 0.0, Vector2(1.0, 0.42))
+	draw_circle(Vector2.ZERO, 27.0, Color("ffbe4629"))
+	draw_arc(Vector2.ZERO, 24.0, 0, TAU, 24, Color("fed581ba"), 3.0)
+	draw_set_transform(Vector2.ZERO)
+	draw_rect(Rect2(15, -19, 2, 10), Color("ffee96"))
+	draw_rect(Rect2(12, -15, 8, 2), Color("fff9d8"))
 
 
 func mark_loot_picked_up() -> void:
 	is_loot_drop = false
 	remove_from_group("loot_drop")
+	queue_redraw()
 	refresh_visual()
 
 
@@ -144,7 +178,7 @@ func refresh_visual() -> void:
 	display_title = data.display_name
 	placeholder.set_title(data.display_name)
 	placeholder.set_color(ItemCatalog.get_item_color(data.item_type))
-	PrototypeArtCatalog.apply_to(placeholder, ItemCatalog.get_art_key_for_data(data))
+	placeholder.set_art(PrototypeArtCatalog.item_texture(data))
 	var status := ""
 	var title := data.display_name
 	if data.is_stackable:

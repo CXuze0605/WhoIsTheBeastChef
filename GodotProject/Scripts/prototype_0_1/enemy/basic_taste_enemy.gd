@@ -2,6 +2,8 @@ class_name BasicTasteEnemy
 extends CharacterBody2D
 
 const LEGACY_WALK_DISPLAY_SCALE := 2.0
+const Motion := preload("res://Scripts/prototype_0_1/player/actor_motion.gd")
+const Readout := preload("res://Scripts/prototype_0_1/enemy/enemy_readout.gd")
 
 signal reflavor_completed(enemy: BasicTasteEnemy)
 
@@ -23,6 +25,9 @@ var hit_flash_left: float = 0.0
 var counted_reflavor: bool = false
 var defeat_recorded: bool = false
 var placeholder: PlaceholderVisual
+var footwork: Motion
+var readout: Readout
+var _breath := 0.0
 var status_effects: DamageOverTimeController
 var lure_target: ShabuTrap
 var lure_path_fail_left: float = 0.0
@@ -111,6 +116,11 @@ func _ready() -> void:
 	placeholder = PlaceholderVisual.new()
 	add_child(placeholder)
 	placeholder.configure(enemy_visual_size, enemy_color, enemy_title, _status_text())
+	placeholder.set_text_visible(false)
+	footwork = Motion.new(48 if self is HeavyTasteEnemy else 26 if self is FastTasteEnemy else 38)
+	add_child(footwork)
+	readout = Readout.new(self is HeavyTasteEnemy, self is RangedTasteEnemy, self is FastTasteEnemy)
+	add_child(readout)
 	var uses_candidate_basic_art := not (
 		self is HeavyTasteEnemy
 		or self is FastTasteEnemy
@@ -143,14 +153,6 @@ func _setup_walk_animation(art_key: StringName, fps: float, source_faces_right: 
 		source_faces_right,
 		source_faces_right
 	)
-	# Heavy enemies still use the legacy walk sheet. Match the same integer 2x
-	# actor presentation while preserving the original ground-contact point.
-	var original_display_height := (
-		sprite_sheet.get_size().y / float(walk_animator.frame_rows)
-		* absf(placeholder.art_sprite.scale.y)
-	)
-	placeholder.art_sprite.position = Vector2(0.0, -original_display_height * 0.5)
-	placeholder.art_sprite.scale *= LEGACY_WALK_DISPLAY_SCALE
 
 
 func _setup_candidate_character_animation() -> void:
@@ -230,6 +232,8 @@ func _update_timed_state(delta: float, next_state: int) -> void:
 
 
 func _enter_state(next_state: int) -> void:
+	if state in [State.WINDUP, State.ATTACK]:
+		queue_redraw()
 	state = next_state
 	if state not in [State.CHASE, State.LURED]:
 		_reset_stuck_tracking()
@@ -503,6 +507,9 @@ func disable_for_failed_wave() -> void:
 	_release_lure()
 	state = State.DISABLED
 	velocity = Vector2.ZERO
+	if readout != null:
+		readout.hide()
+		queue_redraw()
 
 
 func _begin_reflavor() -> void:
@@ -566,24 +573,78 @@ func _refresh_visual() -> void:
 	if placeholder == null:
 		return
 	placeholder.set_color(Color.WHITE if hit_flash_left > 0.0 else _state_color())
-	placeholder.set_status(_status_text())
+	# Reserve text for actions and warning cues. Health remains readable even
+	# when tracking a crowd, without full names covering the actual sprites.
+	var action := ""
+	if state not in [State.CHASE, State.REFLAVORING, State.DISABLED, RangedTasteEnemy.STATE_SEEK]:
+		action = _status_text().get_slice(" · HP", 0)
+	readout.present(current_health / maxf(1.0, max_health_value), action, hit_flash_left > 0.0)
+	if state in [State.CHASE, RangedTasteEnemy.STATE_SEEK] and velocity.is_zero_approx():
+		_breath = fmod(_breath + get_physics_process_delta_time() * 3.0, TAU)
+		placeholder.position = Vector2(0, roundf(sin(_breath)) * 2.0)
+	else:
+		placeholder.position = Vector2.ZERO
+	if state in [State.WINDUP, State.ATTACK, State.RECOVERY] and not (self is FastTasteEnemy or self is RangedTasteEnemy):
+		var amount := _swing_pull()
+		placeholder.position = (locked_attack_direction * amount * (16.0 if self is HeavyTasteEnemy else 9.0)).round()
+		queue_redraw()
 	if character_animator != null:
 		var visual_motion := velocity if state in [State.CHASE, State.LURED] else Vector2.ZERO
 		var is_slowed := combat_statuses != null and combat_statuses.get_move_speed_multiplier() < 0.999
 		character_animator.update_animation(
 			visual_motion,
 			is_slowed,
-			state in [State.WINDUP, State.ATTACK],
+			state in [State.WINDUP, State.ATTACK] or (state == State.RECOVERY and _swing_pull() > 0.55),
 			state == State.REFLAVORING,
 			locked_attack_direction,
 			hit_flash_left > 0.0
 		)
+		# Jab frame 1 is the outstretched fist. Hold the guard pose until the
+		# actual strike, including when an attack speed modifier is active.
+		if character_animator.current_animation.begins_with("attack_"):
+			var jab := character_animator.sprite
+			jab.pause()
+			jab.frame = 0 if state == State.WINDUP else 1 if state == State.ATTACK else 2
+
+
+func _swing_pull() -> float:
+	if state == State.WINDUP:
+		return -clampf(1.0 - state_time_left * _get_attack_speed_multiplier() / maxf(0.001, windup_time_value), 0.0, 1.0)
+	if state == State.ATTACK:
+		return 1.0
+	return clampf(state_time_left * _get_attack_speed_multiplier() / maxf(0.001, recovery_time_value), 0.0, 1.0)
+
+
+func _draw() -> void:
+	if state not in [State.WINDUP, State.ATTACK]:
+		return
+	# The swing is a forward rectangle in local space. Mark its two far
+	# corners and actual front edge, without obscuring the player's feet.
+	draw_set_transform(Vector2.ZERO, locked_attack_direction.angle())
+	var half_width := attack_width_value * 0.5
+	var reach := attack_range_value
+	var progress := absf(_swing_pull())
+	var warning := Color("ffb84a").lerp(Color("ff4939"), progress)
+	draw_rect(Rect2(0, -half_width, reach, attack_width_value), Color(warning, 0.17))
+	draw_line(Vector2(reach, -half_width), Vector2(reach, half_width), Color("522439"), 6.0)
+	draw_line(Vector2(reach, -half_width), Vector2(reach, half_width), warning, 3.0)
+	for side in [-1, 1]:
+		var tip := Vector2(reach, half_width * side)
+		draw_line(tip, tip - Vector2(reach * 0.4, 0), warning, 4.0)
+		draw_line(tip, tip - Vector2(0, side * 10), Readout.IVORY, 4.0)
+	if state == State.WINDUP:
+		var pivot := Vector2(reach * progress, 0.0)
+		draw_line(pivot + Vector2(-10, -10), pivot, Readout.IVORY, 4.0)
+		draw_line(pivot + Vector2(-10, 10), pivot, Readout.IVORY, 4.0)
+	else:
+		draw_arc(Vector2.ZERO, reach * 0.9, -0.52, 0.52, 12, Readout.IVORY, 6.0)
+		draw_arc(Vector2.ZERO, reach * 0.8, -0.42, 0.42, 12, warning, 3.0)
 
 
 func _status_text() -> String:
 	var state_text: String = {
 		State.CHASE: "追击",
-		State.WINDUP: "挥击前摇！",
+		State.WINDUP: "蓄力！",
 		State.ATTACK: "挥击",
 		State.RECOVERY: "后摇",
 		State.HIT_STUN: "受击僵直",

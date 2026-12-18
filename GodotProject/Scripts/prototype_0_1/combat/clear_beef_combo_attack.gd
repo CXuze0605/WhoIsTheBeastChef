@@ -53,10 +53,10 @@ func _process(delta: float) -> void:
 		return
 	global_position = source_player.global_position
 	elapsed += delta
+	queue_redraw()
 	while next_hit_index < hit_count and elapsed + 0.0001 >= combo_duration * float(next_hit_index) / float(maxi(1, hit_count - 1)):
 		_resolve_hit(next_hit_index)
 		next_hit_index += 1
-		queue_redraw()
 	if next_hit_index >= hit_count and elapsed >= combo_duration + 0.08:
 		queue_free()
 
@@ -107,8 +107,8 @@ func _resolve_hit(hit_index: int) -> void:
 
 
 func _draw() -> void:
-	var progress := clampf(float(maxi(1, next_hit_index)) / float(maxi(1, hit_count)), 0.0, 1.0)
+	var interval := combo_duration / maxi(1, hit_count - 1)
+	var progress := (elapsed - (next_hit_index - 1) * interval) / maxf(0.001, 0.08 if next_hit_index >= hit_count else interval)
 	var current_arc := final_arc_degrees if next_hit_index >= hit_count else arc_degrees
-	var start := direction.angle() - deg_to_rad(current_arc * 0.5)
-	var finish := direction.angle() + deg_to_rad(current_arc * 0.5)
-	draw_arc(Vector2.ZERO, attack_range * (0.72 + progress * 0.12), start, finish, 18, Color(1.0, 0.78, 0.35, 0.8), 5.0)
+	var tint := CombatArtCatalog.EMBER if next_hit_index >= hit_count else CombatArtCatalog.GOLD
+	CombatArtCatalog.draw_slash(self, direction, attack_range, deg_to_rad(current_arc * 0.5), progress, tint, next_hit_index % 2 == 0)

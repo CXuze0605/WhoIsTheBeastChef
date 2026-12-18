@@ -23,6 +23,7 @@ func setup(effect_kind: int, world_position: Vector2, radius: float, color: Colo
 
 func _ready() -> void:
 	add_to_group("temporary_combat_vfx")
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	z_index = 35
 	queue_redraw()
 
@@ -37,6 +38,17 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var ratio := clampf(elapsed / maxf(lifetime, 0.01), 0.0, 1.0)
+	var hot := kind == Kind.CRISPY_BEEF_EXPLOSION
+	for i in (16 if hot else 7):
+		var dir := Vector2.from_angle(i * 2.4)
+		var distance := effect_radius * (0.68 + 0.1 * float(i % 4))
+		var pos := dir * distance * (1.0 - pow(1.0 - ratio, 3.0))
+		pos.y -= distance * 0.22 * sin(ratio * PI)
+		var tint := CombatArtCatalog.GOLD if hot else accent
+		var opacity := 1.0 - ratio * ratio
+		draw_line(pos - dir * effect_radius * 0.2 * (1.0 - ratio), pos, Color(tint, opacity), 4)
+		if i % 3 == 0:
+			CombatArtCatalog.spark(self, pos, 9 * opacity, Color(tint, opacity))
 	if kind == Kind.CRISPY_BEEF_EXPLOSION:
 		var frame_index := mini(
 			CombatArtCatalog.CRISPY_BEEF_EXPLOSION_FRAMES.size() - 1,

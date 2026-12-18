@@ -92,13 +92,32 @@ func _take_available_item(player: Node) -> void:
 	player.notify_feedback("已从腌制区域取回物品")
 
 
-func get_primary_prompt(_player: Node) -> String:
-	if greens_item != null and mustard_item != null:
+func get_primary_prompt(player: Node) -> String:
+	var work := work_action(player)
+	if work == &"mix":
 		return "[按住 %s] 拌制芥末青菜" % InputPrompt.action_text(&"interact_primary", "E")
-	return "[按住 %s] 腌制" % InputPrompt.action_text(&"interact_primary", "E") if meat_item != null and marinade_item != null else ""
+	return "[按住 %s] 腌制" % InputPrompt.action_text(&"interact_primary", "E") if work == &"marinate" else ""
+
+
+func work_offset(row: int) -> Vector2:
+	var feet := super.work_offset(row)
+	if row == 2 or row == 6:
+		feet.x = signf(feet.x) * 78.0
+	elif row == 4:
+		feet.x = -4.0
+	return feet
+
+
+func work_action(_player: Node) -> StringName:
+	if greens_item != null or mustard_item != null:
+		return &"mix" if greens_item != null and mustard_item != null and not greens_item.data.is_rotten() else &""
+	return &"marinate" if meat_item != null and marinade_item != null and not meat_item.data.is_rotten() else &""
 
 
 func begin_primary_interaction(player: Node) -> bool:
+	if (greens_item != null and greens_item.data.is_rotten()) or (meat_item != null and meat_item.data.is_rotten()):
+		player.notify_feedback("请先取走腐败食材")
+		return false
 	if greens_item != null or mustard_item != null:
 		if greens_item == null or mustard_item == null:
 			player.notify_feedback("拌制芥末青菜需要青菜叶与一份芥末")

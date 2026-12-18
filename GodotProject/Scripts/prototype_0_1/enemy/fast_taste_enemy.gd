@@ -16,6 +16,7 @@ var charge_line: Line2D
 var charge_audio: AudioStreamPlayer2D
 var lock_cue_played: bool = false
 var fast_character_animator: FastEnemyCharacterAnimator
+var _fast_landing := 0.0
 
 
 func setup(enemy_config: PrototypeWaveConfig, player_target: PrototypePlayer, nav: KitchenNavigationGrid) -> void:
@@ -48,9 +49,10 @@ func _ready() -> void:
 	fast_character_animator.configure(placeholder, frames)
 	charge_line = Line2D.new()
 	charge_line.name = "DashDirectionTelegraph"
-	charge_line.width = 7.0
+	charge_line.width = 5.0
+	charge_line.end_cap_mode = Line2D.LINE_CAP_ROUND
 	charge_line.default_color = Color(1.0, 0.35, 0.18, 0.82)
-	charge_line.points = PackedVector2Array([Vector2.ZERO, Vector2.DOWN * 210.0])
+	charge_line.points = PackedVector2Array([Vector2.ZERO, Vector2.DOWN * config.fast_dash_speed * config.fast_dash_time])
 	charge_line.visible = false
 	charge_line.z_index = -1
 	add_child(charge_line)
@@ -108,6 +110,8 @@ func _update_fast_chase(delta: float) -> void:
 		dash_elapsed = 0.0
 		state = STATE_CHARGING
 		velocity = Vector2.ZERO
+		charge_line.points = PackedVector2Array([Vector2.ZERO, dash_direction * config.fast_dash_speed * config.fast_dash_time])
+		charge_line.default_color = Color("ff9f1c")
 		charge_line.visible = true
 		charge_audio.pitch_scale = 0.82
 		charge_audio.play()
@@ -152,7 +156,7 @@ func _update_charge(delta: float) -> void:
 				charge_audio.pitch_scale = 1.35
 				charge_audio.play()
 	if charge_line != null:
-		charge_line.points = PackedVector2Array([Vector2.ZERO, dash_direction * 230.0])
+		charge_line.points = PackedVector2Array([Vector2.ZERO, dash_direction * config.fast_dash_speed * config.fast_dash_time])
 		charge_line.default_color = Color("ff2d55") if direction_locked else Color("ff9f1c")
 	if dash_elapsed >= config.fast_charge_windup_time:
 		state = STATE_DASHING
@@ -237,8 +241,10 @@ func _update_dash_pose() -> void:
 
 func _refresh_visual() -> void:
 	super._refresh_visual()
-	if fast_character_animator == null:
+	if fast_character_animator == null or charge_line == null:
 		return
+	charge_line.visible = state == STATE_CHARGING
+	footwork.update_stride(dash_direction, state == STATE_DASHING, get_physics_process_delta_time())
 	var visual_motion := velocity if state in [State.CHASE, State.LURED] else Vector2.ZERO
 	var is_slowed := combat_statuses != null and combat_statuses.get_move_speed_multiplier() < 0.999
 	var action_phase := FastEnemyCharacterAnimator.ActionPhase.NONE
@@ -256,6 +262,21 @@ func _refresh_visual() -> void:
 		state == State.REFLAVORING,
 		hit_flash_left > 0.0
 	)
+	# The final side-facing pounce cell ends about 16px above the floor.
+	# Ease it down during recovery without interrupting the animated leap.
+	if state == STATE_DASH_RECOVERY and fast_character_animator.sprite.frame == 7:
+		var landing := 14.0 * absf(dash_direction.x)
+		_fast_landing = move_toward(_fast_landing, landing, get_physics_process_delta_time() * 115.0)
+		placeholder.position.y = roundf(_fast_landing)
+	else:
+		_fast_landing = 0.0
+
+
+func disable_for_failed_wave() -> void:
+	super.disable_for_failed_wave()
+	if charge_line != null:
+		charge_line.hide()
+		footwork.update_stride(dash_direction, false, 0.0)
 
 
 func _make_dash_cue_stream() -> AudioStreamWAV:
@@ -290,7 +311,7 @@ func _status_text() -> String:
 	var label := "追赶"
 	match state:
 		STATE_CHARGING:
-			label = "冲刺蓄力%s" % (" · 已锁定" if direction_locked else "")
+			label = "冲刺锁定！" if direction_locked else "冲刺蓄力"
 		STATE_DASHING:
 			label = "直线冲刺"
 		STATE_DASH_RECOVERY:

@@ -19,8 +19,8 @@ const TEXTURES := {
 	&"friendly_dummy": preload("res://Assets/Prototype/Static/friendly_dummy.png"),
 	&"raw_beef_chunk": preload("res://Assets/Items/ItemArtPack2026_07_29_v3/assets/ready/ingredients/ingredient_raw_beef_chunk_3x3.png"),
 	&"raw_steak": preload("res://Assets/Items/ItemArtPack2026_07_29_v3/assets/ready/ingredients/ingredient_raw_steak_3x1.png"),
-	&"tomahawk_steak": preload("res://Assets/Items/ItemArtCorrection2026_07_29_v4/assets/ready/weapon_tomahawk_steak_normal.png"),
-	&"tomahawk_steak_perfect": preload("res://Assets/Items/ItemArtCorrection2026_07_29_v4/assets/ready/weapon_tomahawk_steak_perfect.png"),
+	&"tomahawk_steak": preload("res://Assets/Ember/steak.png"),
+	&"tomahawk_steak_perfect": preload("res://Assets/Ember/steak_gilt.png"),
 	&"big_bone": preload("res://Assets/Items/ItemArtPack2026_07_29_v3/assets/ready/weapons/weapon_big_bone.png"),
 	&"raw_beef_slice_single": preload("res://Assets/Prototype/Static/raw_beef_slice_single.png"),
 	&"raw_beef_slices": preload("res://Assets/Items/ItemArtPack2026_07_29_v3/assets/ready/ingredients/ingredient_raw_beef_slices_1x1.png"),
@@ -35,8 +35,8 @@ const TEXTURES := {
 	&"salt_bottle": preload("res://Assets/Items/ItemArtPack2026_07_29_v3/assets/ready/ingredients/ingredient_salt_shaker.png"),
 	&"stir_fry_beef_unplated": preload("res://Assets/Items/ItemArtCorrection2026_07_29_v4/assets/ready/dish_stir_fry_beef_unplated.png"),
 	&"stir_fry_beef_plated": preload("res://Assets/Items/ItemArtCorrection2026_07_29_v4/assets/ready/dish_stir_fry_beef_plated.png"),
-	&"frying_pan": preload("res://Assets/Prototype/Static/frying_pan.png"),
-	&"wok": preload("res://Assets/Prototype/Static/wok.png"),
+	&"frying_pan": preload("res://Assets/Ember/pan.png"),
+	&"wok": preload("res://Assets/Ember/wok.png"),
 	&"soup_pot": preload("res://Assets/Prototype/Static/soup_pot.png"),
 	&"mushy_boiled_beef": preload("res://Assets/Items/ItemArtPack2026_07_29_v3/assets/ready/ingredients/failed_mushy_boiled_beef.png"),
 	# Prototype-only rotten fallback. The freshness UI adds the grey-green
@@ -143,6 +143,25 @@ const TEXTURES := {
 # Source-region cropping remains available for future assets, but the accepted
 # 64×96 tomahawks must use their complete textures.
 const UI_SOURCE_REGIONS := {}
+const Porcelain := preload("res://Scripts/prototype_0_1/core/porcelain.gd")
+
+
+static func texture_for_key(key: StringName) -> Texture2D:
+	if key == &"soup_pot":
+		return preload("res://Assets/Ember/pot.png")
+	var ingredient := Porcelain.ingredient(key)
+	if ingredient != null:
+		return ingredient
+	return TEXTURES.get(key) as Texture2D
+
+
+static func item_texture(data: ItemData) -> Texture2D:
+	# Reserve porcelain for plated dishes. The steak weapon retains its silhouette.
+	if data.carried_plate_state == ItemData.PlateState.CLEAN and data.is_combat_dish and data.item_type != ItemData.ItemType.PLATED_TOMAHAWK_STEAK:
+		var plated := Porcelain.dish(CookbookCatalog.recipe_id_from_data(data))
+		if plated != null:
+			return plated
+	return texture_for_key(ItemCatalog.get_art_key_for_data(data))
 
 
 static func apply_to(visual: PlaceholderVisual, art_key: StringName) -> void:

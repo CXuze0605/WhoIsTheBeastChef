@@ -31,13 +31,29 @@ func _draw() -> void:
 		ExpandedRecipeCatalog.GREENS_SOAKED_RICE,
 		ExpandedRecipeCatalog.GREENS_BEEF_SOAKED_RICE,
 	]
-	var color := Color(0.42, 0.76, 0.48, 0.22) if greens else Color(0.58, 0.78, 0.88, 0.22)
-	draw_circle(Vector2.ZERO, radius, color)
-	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 72, color.lightened(0.2), 4.0)
+	var tint := CombatArtCatalog.JADE if greens else Color("83dfff")
+	var edge := CombatArtCatalog.GOLD if perfect_snapshot else tint
+	draw_circle(Vector2.ZERO, radius, Color("19405d40"))
+	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 80, Color("243745ae"), 6)
+	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 80, edge, 3)
+	draw_arc(Vector2.ZERO, radius - 8, 0.0, TAU, 80, Color(tint, 0.44), 2)
+	for i in 12:
+		var angle := TAU * i / 12 + duration_left * 0.18
+		var point := Vector2.from_angle(angle) * (radius - 8)
+		draw_arc(Vector2.ZERO, radius - 12, angle - 0.16, angle + 0.16, 8, Color(tint, 0.82), 4)
+		CombatArtCatalog.spark(self, point.round(), 7, edge)
+		var phase := fposmod(0.27 * i - duration_left * 0.48, 1.0)
+		var start := Vector2.from_angle(angle + 2.4 * i) * (0.18 + (i % 4) * 0.16) * radius
+		var foam := Color(tint, 0.76 * sin(phase * PI))
+		draw_set_transform(start, 0, Vector2(1, 0.42))
+		draw_arc(Vector2.ZERO, 4 + 17 * phase, 0, TAU, 14, foam, 2)
+		draw_set_transform(Vector2.ZERO)
+		draw_rect(Rect2(start - Vector2(3, 2 + phase * 14), Vector2(6, 4)), foam)
 
 
 func _process(delta: float) -> void:
 	duration_left -= delta
+	queue_redraw()
 	for target in get_tree().get_nodes_in_group("damageable"):
 		if not target is Node2D or not is_instance_valid(target):
 			continue

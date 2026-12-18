@@ -21,6 +21,7 @@ var focus_time_left: float = 0.0
 var visual_level: int = 0
 var visual_intensity: float = 0.0
 var active: bool = true
+var _flow_time := 0.0
 
 
 func setup(player: PrototypePlayer, item: CarryableItem, stream_mode: int) -> void:
@@ -50,6 +51,7 @@ func advance_for_test(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_flow_time += delta
 	_advance(delta)
 
 
@@ -221,12 +223,14 @@ func _draw() -> void:
 		var visual_width := maxf(14.0, _stream_width() * width_scale)
 		var visual_range := _stream_range() * scale
 		draw_set_transform(Vector2.ZERO, directions[stream_index].angle(), Vector2.ONE)
+		draw_rect(Rect2(0, -visual_width * 0.28, visual_range, visual_width * 0.56), Color(base_color, 0.39))
 		draw_texture_rect(
 			stream_texture,
 			Rect2(Vector2(0.0, -visual_width * 0.5), Vector2(visual_range, visual_width)),
 			false,
 			Color(base_color, 0.84)
 		)
+		CombatArtCatalog.draw_stream_glints(self, visual_range, visual_width, _flow_time, base_color)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if mode == Mode.BEEF:
 		for particle_index in ceili(visual_intensity) * 2:

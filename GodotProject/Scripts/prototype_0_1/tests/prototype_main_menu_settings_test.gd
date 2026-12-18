@@ -201,7 +201,7 @@ func _test_launch_modes_share_gameplay() -> void:
 	var hall_dummy := hall_scene.get_node("Kitchen/EnemyDummyA") as DebugCombatTarget
 	var hall_tools := hall_scene.get_node("PrototypeToolsOverlay") as PrototypeToolsOverlay
 	_expect(hall_manager.phase == PrototypeWaveManager.Phase.FREE_PREPARATION, "launch: Test Hall must remain in FREE_PREPARATION")
-	_expect(hall_cabinet.lobby_unlimited and hall_cabinet.storage.width == 20 and hall_cabinet.storage.height == 40, "launch: Test Hall must retain the 20x40 infinite catalog")
+	_expect(hall_cabinet.lobby_unlimited and hall_cabinet.storage.width == 20 and hall_cabinet.storage.height == 80, "launch: Test Hall must retain the 20x80 infinite catalog")
 	_expect(hall_dummy.lobby_active and hall_dummy.visible and hall_tools.development_tools_enabled, "launch: Test Hall must retain dummies and F3/F9 developer tools")
 	await _dispose_scene(hall_scene)
 

@@ -40,12 +40,16 @@ class TargetMarker:
 		queue_redraw()
 
 	func _draw() -> void:
-		var primary := Color(0.96, 0.62, 0.20, 0.94) if locked else Color(0.96, 0.82, 0.38, 0.78)
-		var fill := Color(primary.r, primary.g, primary.b, 0.13 if locked else 0.08)
-		draw_circle(Vector2.ZERO, radius, fill)
-		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 32, primary, 3.0 if locked else 2.0)
-		draw_line(Vector2(-radius, 0), Vector2(radius, 0), Color(primary.r, primary.g, primary.b, 0.68), 2.0)
-		draw_line(Vector2(0, -radius), Vector2(0, radius), Color(primary.r, primary.g, primary.b, 0.68), 2.0)
+		var primary := Color("ff6a3e") if locked else Color("ffcd60")
+		draw_circle(Vector2.ZERO, radius, Color(primary, 0.22 if locked else 0.09))
+		for step in 4:
+			var angle := PI * 0.5 * step
+			draw_arc(Vector2.ZERO, radius, angle + 0.16, angle + 1.41, 8, Color("401d33"), 6.0)
+			draw_arc(Vector2.ZERO, radius, angle + 0.16, angle + 1.41, 8, primary, 3.0)
+			var axis := Vector2.RIGHT.rotated(angle)
+			draw_line(axis * (radius - 7), axis * (radius + 3), Color("fff0bf"), 3.0)
+		draw_set_transform(Vector2.ZERO, PI * 0.25)
+		draw_rect(Rect2(-3, -3, 6, 6), primary)
 
 
 func setup(enemy_config: PrototypeWaveConfig, player_target: PrototypePlayer, nav: KitchenNavigationGrid) -> void:
@@ -394,9 +398,9 @@ func _status_text() -> String:
 		STATE_EATING:
 			label = "吞食蓄能"
 		STATE_RETCH_WINDUP:
-			label = "催吐预警%s" % (" · 三点已锁定" if aim_locked else " · 跟踪中")
+			label = "三连锁定！" if aim_locked else "瞄准中"
 		STATE_VOLLEY:
-			label = "连续喷吐 %d/%d" % [mini(volley_shot_index + 1, config.ranged_volley_count), config.ranged_volley_count]
+			label = "连续喷吐 %d/%d" % [maxi(volley_shot_index, 1), config.ranged_volley_count]
 		STATE_SHOOT_RECOVERY:
 			label = "喷吐后摇"
 		STATE_SHOVE_WINDUP:
@@ -433,19 +437,6 @@ func _state_color() -> Color:
 
 func _refresh_visual() -> void:
 	super._refresh_visual()
-	if placeholder != null:
-		var pulse := 1.0
-		if state == STATE_EATING:
-			pulse = 1.0 + 0.035 * sin(Time.get_ticks_msec() * 0.014)
-		elif state == STATE_RETCH_WINDUP:
-			pulse = 1.0 + 0.055 * clampf(
-				aim_elapsed / maxf(config.ranged_retch_windup_time, 0.01),
-				0.0,
-				1.0
-			)
-		elif state == STATE_VOLLEY:
-			pulse = 0.94
-		placeholder.scale = Vector2(pulse, 2.0 - pulse)
 	if ranged_character_animator != null and ranged_character_animator.has_method("update_state"):
 		ranged_character_animator.call(
 			"update_state",

@@ -7,6 +7,7 @@ var source_entity: Node
 var radial: bool = false
 var perfect_finisher: bool = false
 var resolved: bool = false
+var _sweep_time := 0.0
 
 
 func setup(origin: Vector2, attack_direction: Vector2, data: ItemData, source: Node, finisher: bool) -> void:
@@ -27,13 +28,15 @@ func _ready() -> void:
 	timer.timeout.connect(queue_free)
 
 
+func _process(delta: float) -> void:
+	_sweep_time += delta
+	queue_redraw()
+
+
 func _draw() -> void:
 	var radius := float(dish_data.effect_values.get("perfect_radius", 175.0)) if radial else float(dish_data.effect_values.get("range", 148.0))
-	if radial:
-		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 64, Color(1.0, 0.28, 0.12, 0.75), 7.0)
-	else:
-		var half := deg_to_rad(float(dish_data.effect_values.get("arc", 104.0)) * 0.5)
-		draw_arc(Vector2.ZERO, radius, direction.angle() - half, direction.angle() + half, 28, Color(1.0, 0.28, 0.12, 0.78), 9.0)
+	var half := PI if radial else deg_to_rad(float(dish_data.effect_values.get("arc", 104.0)) * 0.5)
+	CombatArtCatalog.draw_slash(self, direction, radius, half, _sweep_time / 0.16, Color("ff532f"))
 
 
 func _resolve() -> void:

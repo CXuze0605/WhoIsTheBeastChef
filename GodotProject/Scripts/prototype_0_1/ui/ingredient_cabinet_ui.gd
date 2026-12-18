@@ -1,6 +1,17 @@
 class_name IngredientCabinetUI
 extends CanvasLayer
 
+const Hearth := preload("res://Scripts/prototype_0_1/ui/hearth_hud.gd")
+var slot_style := Hearth.frame(Color("806348"), Hearth.INK, 6, 3)
+var active_slot_style := Hearth.frame(Hearth.AMBER, Color("543132"), 6, 3)
+var slot_names: Array[Label] = []
+var preview_panel: Panel
+var preview_icon: TextureRect
+var preview_title: Label
+var preview_details: Label
+var pack_summary: Label
+var refresh_in: float = 0.0
+
 class DragPreviewArtwork:
 	extends Control
 
@@ -92,10 +103,14 @@ func _ready() -> void:
 	root_control.visible = false
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not is_open():
 		return
-	_refresh_content()
+	# Grid changes redraw immediately via GridInventory.changed. Age badges and
+	# quantities only need a low-frequency refresh across the 20 × 80 catalog.
+	refresh_in -= delta
+	if refresh_in <= 0.0:
+		_refresh_content()
 	if dragged_item != null:
 		var mouse_position := get_viewport().get_mouse_position()
 		_position_drag_preview(mouse_position)
@@ -160,6 +175,7 @@ func _open_common() -> void:
 		if cabinet_mode and cabinet.lobby_unlimited
 		else "异形食材柜 · 实时整理"
 	) if cabinet_mode else "玩家异形背包"
+	preview_panel.visible = not cabinet_mode
 	cabinet_view.visible = cabinet_mode
 	cabinet_scroll.visible = cabinet_mode
 	cabinet_title_label.visible = cabinet_mode
@@ -361,11 +377,11 @@ func _refresh_drag_preview() -> void:
 	var preview_cell_size := 38.0
 	drag_preview.size = Vector2(bounds) * preview_cell_size
 	drag_preview.custom_minimum_size = drag_preview.size
-	drag_preview_style.bg_color = ItemCatalog.get_item_color(dragged_item.data.item_type).darkened(0.18)
+	drag_preview_style.bg_color = Hearth.INK.lerp(ItemCatalog.get_item_color(dragged_item.data.item_type), 0.3)
 	drag_preview_icon.position = Vector2(4.0, 4.0)
 	drag_preview_icon.size = drag_preview.size - Vector2(8.0, 8.0)
 	var art_key := ItemCatalog.get_art_key_for_data(dragged_item.data)
-	var texture := PrototypeArtCatalog.TEXTURES.get(art_key) as Texture2D
+	var texture := PrototypeArtCatalog.item_texture(dragged_item.data)
 	drag_preview_icon.configure(
 		texture,
 		drag_rotated,
@@ -414,20 +430,29 @@ func _is_cabinet_grid_point(mouse_position: Vector2) -> bool:
 func _refresh_content() -> void:
 	if player == null:
 		return
+	refresh_in = 0.10
+	var cells_used := 0
+	for placement in player.backpack.placements:
+		cells_used += player.backpack.get_cells_for_placement(placement).size()
+	pack_summary.text = "背包占用     %d / %d 格" % [cells_used, player.backpack.width * player.backpack.height]
 	for index in QuickInventory.SLOT_COUNT:
 		var item := player.inventory.get_item(index)
-		var prefix := "▶ " if index == player.inventory.selected_index else ""
-		quick_buttons[index].text = "%s%d\n%s" % [
-			prefix,
-			index + 1,
-			"空" if item == null else _item_short_text(item.data),
-		]
+		var button := quick_buttons[index]
+		var selected := index == player.inventory.selected_index
+		var card := active_slot_style if selected else slot_style
+		if button.get_theme_stylebox("normal") != card:
+			button.add_theme_stylebox_override("normal", card)
+		slot_names[index].text = "空" if item == null else _item_short_text(item.data)
+		slot_names[index].modulate = Hearth.AMBER if selected else Hearth.CREAM
+		button.tooltip_text = "" if item == null else item.data.display_name
 		var icon := inventory_icons[index]
-		icon.texture = null if item == null else PrototypeArtCatalog.TEXTURES.get(ItemCatalog.get_art_key_for_data(item.data)) as Texture2D
+		icon.texture = null if item == null else PrototypeArtCatalog.item_texture(item.data)
+	if not cabinet_mode:
+		_refresh_preview()
 	if cabinet_mode and cabinet != null:
 		for item_type in cabinet.get_supported_item_types():
 			var stock_icon := stock_icons[item_type] as TextureRect
-			stock_icon.texture = PrototypeArtCatalog.TEXTURES.get(ItemCatalog.get_art_key(item_type)) as Texture2D
+			stock_icon.texture = PrototypeArtCatalog.texture_for_key(ItemCatalog.get_art_key(item_type))
 	backpack_view.queue_redraw()
 	if cabinet_mode:
 		cabinet_view.queue_redraw()
@@ -455,38 +480,66 @@ func _build_ui() -> void:
 	var panel := Panel.new()
 	panel.position = Vector2(50.0, 28.0)
 	panel.size = Vector2(1180.0, 664.0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("20252e")
-	style.border_color = Color("8ecae6")
+	var style := Hearth.frame()
 	style.set_border_width_all(3)
-	style.set_corner_radius_all(8)
 	panel.add_theme_stylebox_override("panel", style)
 	root_control.add_child(panel)
+	for offset_x in [82, 874]:
+		var rule := ColorRect.new()
+		rule.color = Hearth.BRASS
+		rule.position = Vector2(offset_x, 66)
+		rule.size = Vector2(300, 2)
+		root_control.add_child(rule)
+		var icon := Hearth.icon("lantern", Hearth.RED)
+		icon.position = Vector2(396 if offset_x == 82 else 836, 54)
+		root_control.add_child(icon)
 	title_label = Label.new()
 	title_label.position = Vector2(80.0, 46.0)
 	title_label.size = Vector2(1120.0, 38.0)
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_label.add_theme_font_size_override("font_size", 27)
-	title_label.add_theme_color_override("font_color", Color("ffd166"))
+	title_label.add_theme_color_override("font_color", Hearth.AMBER)
 	root_control.add_child(title_label)
 	var quick_title := Label.new()
-	quick_title.text = "五格快捷栏（可直接使用）"
+	quick_title.text = "快捷栏  ·  1 至 5"
+	quick_title.add_theme_color_override("font_color", Hearth.CREAM)
 	quick_title.position = Vector2(82.0, 92.0)
 	quick_title.size = Vector2(320.0, 24.0)
 	root_control.add_child(quick_title)
+	pack_summary = Hearth.badge(root_control, "", Hearth.JADE, 17)
+	pack_summary.position = Vector2(864, 120)
+	pack_summary.size = Vector2(306, 70)
+	pack_summary.add_theme_stylebox_override("normal", Hearth.frame(Color("46676a"), Color("243034")))
 	for index in QuickInventory.SLOT_COUNT:
 		var button := Button.new()
 		button.position = Vector2(82.0 + index * 150.0, 120.0)
 		button.size = Vector2(140.0, 70.0)
+		button.add_theme_stylebox_override("normal", slot_style)
+		button.add_theme_stylebox_override("hover", Hearth.frame(Hearth.JADE, Color("233739"), 6, 3))
+		button.add_theme_stylebox_override("pressed", active_slot_style)
 		button.gui_input.connect(_on_quick_gui_input.bind(index))
 		root_control.add_child(button)
 		quick_buttons.append(button)
-		var compatibility_icon := TextureRect.new()
-		compatibility_icon.visible = false
-		root_control.add_child(compatibility_icon)
-		inventory_icons.append(compatibility_icon)
+		var number := Hearth.badge(button, str(index + 1), Hearth.BRASS, 14)
+		number.position = Vector2(10, 6)
+		var icon := TextureRect.new()
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.position = Vector2(30, 4)
+		icon.size = Vector2(80, 40)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button.add_child(icon)
+		inventory_icons.append(icon)
+		var label := Hearth.badge(button, "", Color.WHITE, 13)
+		label.position = Vector2(6, 44)
+		label.size = Vector2(128, 22)
+		label.clip_text = true
+		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		slot_names.append(label)
 	var backpack_title := Label.new()
-	backpack_title.text = "6×6 玩家背包"
+	backpack_title.text = "随身背包  ·  6 × 6"
+	backpack_title.add_theme_color_override("font_color", Hearth.CREAM)
 	backpack_title.position = Vector2(82.0, 205.0)
 	backpack_title.size = Vector2(260.0, 24.0)
 	root_control.add_child(backpack_title)
@@ -497,7 +550,9 @@ func _build_ui() -> void:
 	backpack_view.item_hovered.connect(_on_grid_item_hovered)
 	backpack_view.item_hover_ended.connect(_on_grid_item_hover_ended)
 	root_control.add_child(backpack_view)
+	_build_preview()
 	cabinet_title_label = Label.new()
+	cabinet_title_label.add_theme_color_override("font_color", Hearth.CREAM)
 	cabinet_title_label.text = "10×8 异形食材柜"
 	cabinet_title_label.position = Vector2(490.0, 205.0)
 	cabinet_title_label.size = Vector2(680.0, 24.0)
@@ -522,21 +577,26 @@ func _build_ui() -> void:
 	item_detail_label.size = Vector2(820.0, 42.0)
 	item_detail_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	item_detail_label.add_theme_font_size_override("font_size", 14)
-	item_detail_label.add_theme_color_override("font_color", Color("d9f0ff"))
+	item_detail_label.add_theme_color_override("font_color", Hearth.JADE)
 	item_detail_label.add_theme_color_override("font_outline_color", Color("10141a"))
 	item_detail_label.add_theme_constant_override("outline_size", 3)
 	item_detail_label.text = "将鼠标移到物品上，查看完整名称、占格和状态"
 	root_control.add_child(item_detail_label)
 	feedback_label = Label.new()
-	feedback_label.position = Vector2(82.0, 624.0)
+	feedback_label.position = Vector2(82.0, 632.0)
 	feedback_label.size = Vector2(820.0, 38.0)
-	feedback_label.add_theme_color_override("font_color", Color("ffcf70"))
+	feedback_label.add_theme_color_override("font_color", Hearth.CREAM)
 	root_control.add_child(feedback_label)
 	var close_button := Button.new()
 	close_button.name = "CloseButton"
 	close_button.text = "关闭（%s / Esc）" % InputPrompt.action_text(&"toggle_backpack", "Tab")
 	close_button.position = Vector2(950.0, 620.0)
 	close_button.size = Vector2(220.0, 48.0)
+	close_button.add_theme_stylebox_override("normal", Hearth.frame(Hearth.BRASS, Hearth.INK))
+	close_button.add_theme_stylebox_override("hover", Hearth.frame(Hearth.AMBER, Color("523032")))
+	close_button.add_theme_stylebox_override("pressed", Hearth.frame(Hearth.AMBER, Hearth.INK))
+	close_button.add_theme_color_override("font_color", Hearth.AMBER)
+	close_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	close_button.pressed.connect(close_cabinet)
 	root_control.add_child(close_button)
 	drag_preview = Panel.new()
@@ -544,11 +604,7 @@ func _build_ui() -> void:
 	drag_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	drag_preview.z_index = 500
 	drag_preview.modulate = Color(1.0, 1.0, 1.0, 0.88)
-	drag_preview_style = StyleBoxFlat.new()
-	drag_preview_style.bg_color = Color("49515f")
-	drag_preview_style.border_color = Color("ffd166")
-	drag_preview_style.set_border_width_all(2)
-	drag_preview_style.set_corner_radius_all(5)
+	drag_preview_style = Hearth.frame(Hearth.AMBER, Hearth.INK, 0, 0)
 	drag_preview.add_theme_stylebox_override("panel", drag_preview_style)
 	root_control.add_child(drag_preview)
 	drag_preview_icon = DragPreviewArtwork.new()
@@ -566,7 +622,7 @@ func _build_ui() -> void:
 	for item_type in IngredientCabinet.get_all_item_types():
 		var compatibility_stock_icon := TextureRect.new()
 		compatibility_stock_icon.visible = false
-		compatibility_stock_icon.texture = PrototypeArtCatalog.TEXTURES.get(ItemCatalog.get_art_key(item_type)) as Texture2D
+		compatibility_stock_icon.texture = PrototypeArtCatalog.texture_for_key(ItemCatalog.get_art_key(item_type))
 		root_control.add_child(compatibility_stock_icon)
 		stock_icons[item_type] = compatibility_stock_icon
 		var take_button := Button.new()
@@ -575,6 +631,57 @@ func _build_ui() -> void:
 		take_button.pressed.connect(_on_legacy_take_pressed.bind(item_type))
 		root_control.add_child(take_button)
 		take_buttons[item_type] = take_button
+
+
+func _build_preview() -> void:
+	preview_panel = Panel.new()
+	preview_panel.position = Vector2(490, 232)
+	preview_panel.size = Vector2(680, 324)
+	preview_panel.add_theme_stylebox_override("panel", Hearth.frame(Color("705449"), Hearth.INK))
+	root_control.add_child(preview_panel)
+	preview_icon = TextureRect.new()
+	preview_icon.position = Vector2(26, 54)
+	preview_icon.size = Vector2(216, 216)
+	preview_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	preview_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	preview_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	preview_panel.add_child(preview_icon)
+	preview_title = Hearth.badge(preview_panel, "", Hearth.AMBER, 23)
+	preview_title.position = Vector2(263, 46)
+	preview_title.size = Vector2(390, 48)
+	preview_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	preview_details = Hearth.badge(preview_panel, "", Hearth.CREAM, 16)
+	preview_details.position = Vector2(263, 108)
+	preview_details.size = Vector2(390, 188)
+	preview_details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	preview_details.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	preview_details.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+
+
+func _refresh_preview() -> void:
+	var item := backpack_view.hovered_item
+	if not is_instance_valid(item):
+		item = player.inventory.get_selected_item()
+	if not is_instance_valid(item) or item.data == null:
+		preview_icon.texture = PrototypeArtCatalog.TEXTURES.get(&"clean_plate_stack")
+		preview_title.text = "空手"
+		preview_details.text = "把物品拖到上方快捷栏即可使用。\n\n靠近食材柜取用食材和调料。"
+		return
+	var data := item.data
+	preview_icon.texture = PrototypeArtCatalog.item_texture(data)
+	preview_title.text = _item_short_text(data)
+	var lines := PackedStringArray()
+	var bounds := ItemStorageCatalog.get_shape_bounds(ItemStorageCatalog.get_shape_cells_for_data(data, item.storage_rotated))
+	lines.append("占用  %d × %d 格" % [bounds.x, bounds.y])
+	if data.is_reusable_resource_container():
+		lines.append(data.get_portion_label())
+	if data.is_perishable():
+		lines.append("新鲜度  " + data.get_freshness_text())
+	if data.is_combat_dish:
+		lines.append("品质  " + data.get_quality_text())
+		lines.append("耐久  %d / %d" % [data.current_durability, data.max_durability])
+		lines.append("伤害  %.1f" % data.actual_damage)
+	preview_details.text = "\n".join(lines)
 
 
 func _on_quick_gui_input(event: InputEvent, slot_index: int) -> void:
@@ -614,10 +721,14 @@ func _on_legacy_take_pressed(item_type: int) -> void:
 
 func _on_grid_item_hovered(_item: CarryableItem, details: String) -> void:
 	item_detail_label.text = details
+	if not cabinet_mode:
+		_refresh_preview()
 
 
 func _on_grid_item_hover_ended() -> void:
 	item_detail_label.text = "将鼠标移到物品上，查看完整名称、占格和状态"
+	if is_open() and not cabinet_mode:
+		_refresh_preview()
 
 
 func _ensure_backpack_input() -> void:

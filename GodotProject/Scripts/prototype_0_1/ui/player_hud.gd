@@ -1,6 +1,8 @@
 class_name PlayerHUD
 extends CanvasLayer
 
+const Hearth := preload("res://Scripts/prototype_0_1/ui/hearth_hud.gd")
+
 @export var player_path: NodePath
 
 var player: PrototypePlayer
@@ -22,13 +24,14 @@ var panel: PanelContainer
 var danger_panel: PanelContainer
 var danger_label: Label
 var interaction_panel: PanelContainer
+var interaction_title: Label
 var interaction_label: Label
 var flash_left: float = 0.0
 var shield_flash_left: float = 0.0
 
 
 func _ready() -> void:
-	layer = 30
+	layer = 8
 	player = get_node(player_path) as PrototypePlayer
 	_build_ui()
 	if player != null:
@@ -82,6 +85,8 @@ func _on_shield_changed(current: float, maximum: float) -> void:
 	shield_bar.max_value = maxf(maximum, 1.0)
 	shield_bar.value = current
 	shield_label.text = "%d / %d" % [roundi(current), roundi(maximum)]
+	if current >= maximum:
+		shield_status.visible = false
 	if current < previous:
 		shield_flash_left = 0.32
 
@@ -89,6 +94,7 @@ func _on_shield_changed(current: float, maximum: float) -> void:
 func _on_shield_feedback(event_name: StringName) -> void:
 	if shield_status == null:
 		return
+	shield_status.visible = event_name != &"full"
 	match event_name:
 		&"broken":
 			shield_status.text = "◇ 护盾破碎"
@@ -125,187 +131,113 @@ func _on_stamina_changed(current: float, maximum: float) -> void:
 		stamina_status.add_theme_color_override("font_color", Color("b8e986"))
 
 
-func _build_ui() -> void:
-	panel = PanelContainer.new()
-	panel.name = "PlayerHealthPanel"
-	panel.position = Vector2(20.0, 18.0)
-	panel.size = Vector2(300.0, 194.0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.08, 0.10, 0.14, 0.92)
-	style.border_color = Color("8ecae6")
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(7)
-	style.content_margin_left = 12.0
-	style.content_margin_right = 12.0
-	style.content_margin_top = 7.0
-	style.content_margin_bottom = 7.0
-	panel.add_theme_stylebox_override("panel", style)
-	add_child(panel)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 3)
-	panel.add_child(column)
-	var title := Label.new()
-	title.text = "玩家生命"
-	title.add_theme_font_size_override("font_size", 15)
-	title.add_theme_color_override("font_color", Color("d7e3fc"))
-	column.add_child(title)
+func _make_bar(node_name: String, color: Color, overlay := false) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.name = node_name
+	bar.show_percentage = false
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.custom_minimum_size = Vector2(136, 14)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = color
+	fill.border_width_top = 3
+	fill.border_width_bottom = 3
+	fill.border_color = color.lerp(Hearth.CREAM, 0.35)
+	bar.add_theme_stylebox_override("fill", fill)
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color.TRANSPARENT if overlay else Hearth.INK
+	bar.add_theme_stylebox_override("background", track)
+	return bar
+
+
+func _gauge_row(column: VBoxContainer, tile: String, pigment: Color) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	column.add_child(row)
+	row.add_child(Hearth.icon(tile, pigment))
+	return row
+
+
+func _gauge_value(row: HBoxContainer, node_name: String, color: Color) -> Label:
+	var value := Hearth.badge(row, "", color, 14)
+	value.name = node_name
+	value.custom_minimum_size = Vector2(70, 0)
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	return value
+
+
+func _build_ui() -> void:
+	panel = PanelContainer.new()
+	panel.name = "PlayerHealthPanel"
+	panel.position = Vector2(20, 18)
+	panel.add_theme_stylebox_override("panel", Hearth.frame())
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 1)
+	panel.add_child(column)
+	var row := _gauge_row(column, "heart", Hearth.RED)
 	var health_stack := Control.new()
 	health_stack.name = "HealthBarStack"
-	health_stack.custom_minimum_size = Vector2(190.0, 25.0)
+	health_stack.custom_minimum_size = Vector2(136, 14)
+	health_stack.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	health_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(health_stack)
-	ghost_health_bar = ProgressBar.new()
-	ghost_health_bar.name = "HealthGhostBar"
-	ghost_health_bar.custom_minimum_size = Vector2(190.0, 25.0)
-	ghost_health_bar.show_percentage = false
-	var ghost_fill := StyleBoxFlat.new()
-	ghost_fill.bg_color = Color("e53935")
-	ghost_fill.border_color = Color("b71c1c")
-	ghost_fill.set_border_width_all(1)
-	ghost_fill.set_corner_radius_all(3)
-	ghost_health_bar.add_theme_stylebox_override("fill", ghost_fill)
-	var ghost_background := StyleBoxFlat.new()
-	ghost_background.bg_color = Color(0.0, 0.0, 0.0, 0.35)
-	ghost_background.border_color = Color(0.0, 0.0, 0.0, 1.0)
-	ghost_background.set_border_width_all(1)
-	ghost_background.set_corner_radius_all(3)
-	ghost_health_bar.add_theme_stylebox_override("background", ghost_background)
-	ghost_health_bar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ghost_health_bar = _make_bar("HealthGhostBar", Hearth.AMBER)
 	health_stack.add_child(ghost_health_bar)
-	health_bar = ProgressBar.new()
-	health_bar.name = "HealthBar"
-	health_bar.custom_minimum_size = Vector2(190.0, 25.0)
-	health_bar.show_percentage = false
-	var health_fill := StyleBoxFlat.new()
-	health_fill.bg_color = Color("4caf50")
-	health_fill.border_color = Color("2e7d32")
-	health_fill.set_border_width_all(1)
-	health_fill.set_corner_radius_all(3)
-	health_bar.add_theme_stylebox_override("fill", health_fill)
-	var health_background := StyleBoxFlat.new()
-	health_background.bg_color = Color(0.0, 0.0, 0.0, 0.0)
-	health_bar.add_theme_stylebox_override("background", health_background)
-	health_bar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	health_bar = _make_bar("HealthBar", Hearth.RED, true)
 	health_stack.add_child(health_bar)
-	health_label = Label.new()
-	health_label.name = "HealthValue"
-	health_label.custom_minimum_size = Vector2(72.0, 25.0)
-	health_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	health_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	health_label.add_theme_color_override("font_color", Color.WHITE)
-	row.add_child(health_label)
-	var shield_row := HBoxContainer.new()
-	shield_row.add_theme_constant_override("separation", 8)
-	column.add_child(shield_row)
-	shield_bar = ProgressBar.new()
-	shield_bar.name = "ShieldBar"
-	shield_bar.custom_minimum_size = Vector2(190.0, 20.0)
-	shield_bar.show_percentage = false
-	var shield_fill := StyleBoxFlat.new()
-	shield_fill.bg_color = Color("219ebc")
-	shield_fill.border_color = Color("caf0f8")
-	shield_fill.set_border_width_all(2)
-	shield_fill.set_corner_radius_all(3)
-	shield_bar.add_theme_stylebox_override("fill", shield_fill)
+	health_label = _gauge_value(row, "HealthValue", Hearth.CREAM)
+
+	var shield_row := _gauge_row(column, "shield", Hearth.JADE)
+	shield_bar = _make_bar("ShieldBar", Color("36ac9d"))
 	shield_row.add_child(shield_bar)
-	shield_label = Label.new()
-	shield_label.name = "ShieldValue"
-	shield_label.custom_minimum_size = Vector2(72.0, 20.0)
-	shield_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	shield_label.add_theme_color_override("font_color", Color("caf0f8"))
-	shield_row.add_child(shield_label)
-	shield_status = Label.new()
-	shield_status.name = "ShieldStatus"
-	shield_status.text = "◆ 护盾充满"
-	shield_status.add_theme_font_size_override("font_size", 12)
-	shield_status.add_theme_color_override("font_color", Color("caf0f8"))
-	column.add_child(shield_status)
-	stamina_row = HBoxContainer.new()
+	shield_label = _gauge_value(shield_row, "ShieldValue", Hearth.JADE)
+	stamina_row = _gauge_row(column, "sprint", Hearth.AMBER)
 	stamina_row.name = "StaminaRow"
-	stamina_row.add_theme_constant_override("separation", 8)
-	column.add_child(stamina_row)
-	stamina_bar = ProgressBar.new()
-	stamina_bar.name = "StaminaBar"
-	stamina_bar.custom_minimum_size = Vector2(190.0, 18.0)
-	stamina_bar.show_percentage = false
-	var stamina_fill := StyleBoxFlat.new()
-	stamina_fill.bg_color = Color("e9b949")
-	stamina_fill.border_color = Color("ffe8a3")
-	stamina_fill.set_border_width_all(2)
-	stamina_fill.set_corner_radius_all(3)
-	stamina_bar.add_theme_stylebox_override("fill", stamina_fill)
+	stamina_bar = _make_bar("StaminaBar", Color("efa932"))
 	stamina_row.add_child(stamina_bar)
-	stamina_label = Label.new()
-	stamina_label.name = "StaminaValue"
-	stamina_label.custom_minimum_size = Vector2(72.0, 18.0)
-	stamina_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	stamina_label.add_theme_color_override("font_color", Color("ffe8a3"))
-	stamina_row.add_child(stamina_label)
-	stamina_status = Label.new()
+	stamina_label = _gauge_value(stamina_row, "StaminaValue", Hearth.AMBER)
+	stamina_status = Hearth.badge(column, "", Hearth.AMBER, 12)
 	stamina_status.name = "StaminaStatus"
-	stamina_status.text = "体力恢复中"
-	stamina_status.add_theme_font_size_override("font_size", 12)
-	stamina_status.add_theme_color_override("font_color", Color("b8e986"))
-	column.add_child(stamina_status)
-	armor_status = Label.new()
+	shield_status = Hearth.badge(column, "护盾充满", Hearth.JADE, 12)
+	shield_status.name = "ShieldStatus"
+	shield_status.visible = false
+	armor_status = Hearth.badge(column, "", Hearth.AMBER, 12)
 	armor_status.name = "CrispyRiceArmorStatus"
-	armor_status.text = "锅巴防具：无"
-	armor_status.add_theme_font_size_override("font_size", 12)
-	armor_status.add_theme_color_override("font_color", Color("dda15e"))
-	column.add_child(armor_status)
+	armor_status.visible = false
+	column.minimum_size_changed.connect(panel.reset_size)
 
 	danger_panel = PanelContainer.new()
 	danger_panel.name = "FriendlyFireDangerPanel"
-	danger_panel.position = Vector2(20.0, 222.0)
-	danger_panel.size = Vector2(340.0, 52.0)
-	var danger_style := StyleBoxFlat.new()
-	danger_style.bg_color = Color(0.42, 0.03, 0.05, 0.94)
-	danger_style.border_color = Color("ff6b6b")
-	danger_style.set_border_width_all(3)
-	danger_style.set_corner_radius_all(7)
-	danger_style.content_margin_left = 10.0
-	danger_style.content_margin_right = 10.0
-	danger_style.content_margin_top = 6.0
-	danger_style.content_margin_bottom = 6.0
-	danger_panel.add_theme_stylebox_override("panel", danger_style)
+	danger_panel.position = Vector2(20, 192)
+	danger_panel.add_theme_stylebox_override("panel", Hearth.frame(Hearth.RED, Color("642337")))
 	add_child(danger_panel)
-	danger_label = Label.new()
-	danger_label.text = "⚠ 大型公牛接近，会造成友伤！"
-	danger_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	danger_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	danger_label.add_theme_font_size_override("font_size", 16)
-	danger_label.add_theme_color_override("font_color", Color.WHITE)
-	danger_panel.add_child(danger_label)
+	danger_label = Hearth.badge(danger_panel, "小心友伤！大型公牛正在接近", Hearth.CREAM, 16)
 	danger_panel.visible = false
 
+	var prompt_row := HBoxContainer.new()
+	prompt_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	prompt_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(prompt_row)
+	prompt_row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	prompt_row.offset_top = -152
+	prompt_row.offset_bottom = -106
+	prompt_row.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	interaction_panel = PanelContainer.new()
 	interaction_panel.name = "InteractionPromptPanel"
-	interaction_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	interaction_panel.position = Vector2(-300.0, -178.0)
-	interaction_panel.size = Vector2(600.0, 58.0)
-	var interaction_style := StyleBoxFlat.new()
-	interaction_style.bg_color = Color(0.035, 0.055, 0.085, 0.94)
-	interaction_style.border_color = Color("ffd166")
-	interaction_style.set_border_width_all(3)
-	interaction_style.set_corner_radius_all(8)
-	interaction_style.content_margin_left = 16.0
-	interaction_style.content_margin_right = 16.0
-	interaction_style.content_margin_top = 8.0
-	interaction_style.content_margin_bottom = 8.0
-	interaction_panel.add_theme_stylebox_override("panel", interaction_style)
-	add_child(interaction_panel)
-	interaction_label = Label.new()
+	prompt_row.add_child(interaction_panel)
+	interaction_panel.add_theme_stylebox_override("panel", Hearth.frame(Hearth.AMBER, Hearth.INK, 9))
+	interaction_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 12)
+	interaction_panel.add_child(actions)
+	interaction_title = Hearth.badge(actions, "", Hearth.INK, 16)
+	interaction_title.add_theme_stylebox_override("normal", Hearth.frame(Hearth.AMBER, Hearth.AMBER, 9, 3))
+	interaction_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	interaction_label = Hearth.badge(actions, "", Hearth.CREAM, 16)
 	interaction_label.name = "InteractionPrompt"
-	interaction_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	interaction_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	interaction_label.add_theme_font_size_override("font_size", 18)
-	interaction_label.add_theme_color_override("font_color", Color("fff3bf"))
-	interaction_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.8))
-	interaction_label.add_theme_constant_override("shadow_offset_x", 2)
-	interaction_label.add_theme_constant_override("shadow_offset_y", 2)
-	interaction_panel.add_child(interaction_label)
+	interaction_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	interaction_panel.visible = false
 
 
@@ -316,7 +248,21 @@ func _update_interaction_prompt() -> void:
 	var visible_target := is_instance_valid(target) and target.can_interact(player)
 	interaction_panel.visible = visible_target
 	if visible_target:
-		interaction_label.text = player.get_interaction_prompt()
+		var prompt := player.get_interaction_prompt()
+		var prefix := target.display_title + "："
+		interaction_title.visible = prompt.begins_with(prefix)
+		if target is WokStation and target.cookware_item != null:
+			interaction_title.text = target.cookware_item.get_cookware_name()
+		else:
+			interaction_title.text = target.display_title
+		var actions := prompt.trim_prefix(prefix)
+		if actions != interaction_label.text:
+			interaction_label.text = actions
+			# Leave the right edge clear for the optional controls drawer.
+			var font := interaction_label.get_theme_font("font")
+			var font_size := interaction_label.get_theme_font_size("font_size")
+			var measured := font.get_string_size(actions, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+			interaction_label.custom_minimum_size.x = minf(424.0, ceilf(measured.x) + 8.0)
 
 
 func _update_raging_bull_warning() -> void:
@@ -337,8 +283,8 @@ func _update_armor_status() -> void:
 	if armor_status == null or player == null:
 		return
 	var armor := player.get_active_crispy_rice()
+	armor_status.visible = armor != null
 	if armor == null:
-		armor_status.text = "锅巴防具：无"
 		return
 	armor_status.text = "▣ 锅巴生效：减伤 %d%% · %d/%d" % [
 		roundi(armor.data.armor_reduction * 100.0),

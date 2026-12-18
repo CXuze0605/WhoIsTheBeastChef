@@ -48,7 +48,19 @@ func _ready() -> void:
 	visual_animator.set_direction(direction)
 
 
+func _draw() -> void:
+	if warning_left <= 0.0:
+		CombatArtCatalog.draw_bull_wake(self, direction, config.raging_bull_duration - lifetime_left, 1.65)
+	else:
+		draw_set_transform(Vector2.ZERO, pending_direction.angle())
+		for i in 3:
+			var arrow := Vector2(84 + i * 17, 0)
+			var color := CombatArtCatalog.GOLD if i == 0 else CombatArtCatalog.EMBER
+			draw_polyline(PackedVector2Array([arrow + Vector2(-10, -16), arrow, arrow + Vector2(-10, 16)]), color, 7)
+
+
 func _physics_process(delta: float) -> void:
+	queue_redraw()
 	lifetime_left -= delta
 	if lifetime_left <= 0.0:
 		queue_free()

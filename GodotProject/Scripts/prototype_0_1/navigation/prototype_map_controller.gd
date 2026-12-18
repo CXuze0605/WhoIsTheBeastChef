@@ -47,6 +47,8 @@ func _apply_expanded_map() -> void:
 	_apply_boundary_bodies(scene_root, bounds)
 	_apply_navigation(scene_root, bounds)
 	_apply_spawn_points(scene_root, bounds)
+	if floor_art != null and whitebox == null and not scene_root.has_node("LanternFloor"):
+		preload("res://Scripts/prototype_0_1/navigation/lantern_floor.gd").new().install.call_deferred(scene_root, bounds)
 	_apply_camera(scene_root, bounds)
 	_apply_combat_bounds(scene_root, bounds)
 

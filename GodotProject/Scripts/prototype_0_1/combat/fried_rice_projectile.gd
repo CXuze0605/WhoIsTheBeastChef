@@ -37,9 +37,8 @@ func _draw() -> void:
 	)
 	var texture := CombatArtCatalog.get_texture(key)
 	var size := Vector2.ONE * (34.0 if perfect_finisher else 28.0)
+	CombatArtCatalog.draw_trail(self, CombatArtCatalog.GOLD if key == &"rice_grain" else CombatArtCatalog.EMBER, size.x * 0.4)
 	draw_texture_rect(texture, Rect2(-size * 0.5, size), false)
-	draw_circle(Vector2(-18.0, 0.0), 2.2, Color(0.95, 0.78, 0.26, 0.55))
-	draw_circle(Vector2(-27.0, 0.0), 1.4, Color(0.95, 0.78, 0.26, 0.30))
 
 
 func _physics_process(delta: float) -> void:

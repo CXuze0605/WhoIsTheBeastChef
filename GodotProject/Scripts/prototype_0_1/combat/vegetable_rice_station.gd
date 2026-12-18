@@ -17,7 +17,25 @@ func _ready() -> void:
 	super._ready()
 	add_to_group("run_deployable")
 	add_to_group("vegetable_rice_station")
+	if dish_data != null:
+		PrototypeArtCatalog.apply_to(placeholder, ItemCatalog.get_art_key_for_data(dish_data))
+		placeholder.art_sprite.position.y = -12
+		placeholder.title_label.position = Vector2(-110, 24)
+		placeholder.title_label.size = Vector2(220, 24)
+		placeholder.status_label.position = Vector2(-160, 48)
+		placeholder.status_label.size = Vector2(320, 24)
 	_refresh()
+
+
+func _draw() -> void:
+	draw_rect(Rect2(-46, 9, 92, 13), Color("211b295e"))
+	draw_rect(Rect2(-44, 0, 88, 17), CombatArtCatalog.INK)
+	draw_rect(Rect2(-42, 2, 84, 11), Color("a54131"))
+	draw_rect(Rect2(-42, 2, 84, 3), CombatArtCatalog.GOLD)
+	draw_rect(Rect2(-38, 10, 76, 2), Color("f38740"))
+	draw_rect(Rect2(-10, 2, 20, 12), CombatArtCatalog.INK)
+	draw_rect(Rect2(-6, 6, 12, 4), CombatArtCatalog.JADE)
+	draw_rect(Rect2(-2, 3, 4, 10), CombatArtCatalog.JADE)
 
 
 func get_primary_prompt(player: Node) -> String:

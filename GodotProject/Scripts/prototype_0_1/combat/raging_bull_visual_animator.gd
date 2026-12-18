@@ -45,8 +45,11 @@ func set_direction(direction: Vector2) -> void:
 	var animation_name := StringName("run_%s" % get_direction_name(direction))
 	if current_animation == animation_name:
 		return
+	var phase := sprite.frame
+	var fraction := sprite.frame_progress
 	current_animation = animation_name
 	sprite.play(animation_name)
+	sprite.set_frame_and_progress(phase, fraction)
 
 
 func get_direction_name(direction: Vector2) -> String:

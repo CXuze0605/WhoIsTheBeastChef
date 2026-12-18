@@ -30,8 +30,10 @@ func _ready() -> void:
 
 
 func _draw() -> void:
-	draw_circle(Vector2.ZERO, 9.0, Color("a7c847"))
-	draw_circle(Vector2.ZERO, 4.0, Color("d8a928"))
+	draw_set_transform(Vector2.ZERO, direction.angle())
+	CombatArtCatalog.draw_trail(self, Color("d6ea49"), 10)
+	draw_texture_rect(CombatArtCatalog.get_texture(&"greens_leaf"), Rect2(-14, -14, 28, 28), false, Color("ffdf55"))
+	CombatArtCatalog.spark(self, Vector2(6, -5), 5, CombatArtCatalog.CREAM)
 
 
 func _process(delta: float) -> void:

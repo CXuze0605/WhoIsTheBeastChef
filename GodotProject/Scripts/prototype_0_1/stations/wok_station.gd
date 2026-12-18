@@ -131,17 +131,34 @@ func secondary_interact(player: Node) -> void:
 	_refresh_status()
 
 
-func get_primary_prompt(_player: Node) -> String:
+func work_offset(row: int) -> Vector2:
+	# The raised pan rim projects farther up than a flat cutting board.
+	return Vector2(0, -58) if row == 0 else super.work_offset(row)
+
+
+func work_action(_player: Node) -> StringName:
+	if flash_qte_active or not burner_on:
+		return &""
+	var content := _get_content_data()
+	if content != null and content.is_rotten():
+		return &""
+	if cookware_item is PanItem and (cookware_item as PanItem).can_press_rice_cake():
+		return &"press"
+	return &"stir" if _wok_can_be_stirred() else &""
+
+
+func get_primary_prompt(player: Node) -> String:
 	var interact_key := InputPrompt.action_text(&"interact_primary", "E")
 	if flash_qte_active:
 		return "[%s] 炝炒 QTE 确认（指针 %.0f%%）" % [interact_key, flash_qte_ratio * 100.0]
 	if cookware_item is PanItem and (cookware_item as PanItem).cook_stage == PanItem.CookStage.FLIP_WINDOW:
 		return "[%s] 翻面" % interact_key
-	if cookware_item is PanItem and (cookware_item as PanItem).cook_stage == PanItem.CookStage.PRESS_READY:
+	var work := work_action(player)
+	if work == &"press":
 		return "[按住 %s] 压制米饼" % interact_key
 	if cookware_item is PanItem and (cookware_item as PanItem).cook_stage == PanItem.CookStage.FIRST_SIDE and (cookware_item as PanItem).is_rice_cake():
 		return "[%s] 提前翻面（会产生外焦里生）" % interact_key
-	if burner_on and _wok_can_be_stirred():
+	if work == &"stir":
 		return "[按住 %s] 主动翻炒" % interact_key
 	return "[%s] %s灶火" % [interact_key, "关闭" if burner_on else "开启"]
 
@@ -153,9 +170,10 @@ func begin_primary_interaction(player: Node) -> bool:
 			player
 		)
 		return false
+	var work := work_action(player)
 	if cookware_item is PanItem:
 		var pan := cookware_item as PanItem
-		if pan.cook_stage == PanItem.CookStage.PRESS_READY and pan.begin_pressing():
+		if work == &"press" and pan.begin_pressing():
 			active_stage = pan.cook_stage
 			hold_progress.begin(config.rice_cake_press_time)
 			pan_pressing_active = true
@@ -178,7 +196,7 @@ func begin_primary_interaction(player: Node) -> bool:
 			player.notify_feedback(last_event_text)
 			_refresh_status()
 			return false
-	if burner_on and _wok_can_be_stirred():
+	if work == &"stir":
 		var wok := cookware_item as WokItem
 		active_stage = wok.cook_stage
 		hold_progress.begin(_get_wok_duration(wok.cook_stage))

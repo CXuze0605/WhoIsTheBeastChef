@@ -26,24 +26,15 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	life_left -= delta
-	modulate.a = clampf(life_left / 0.18, 0.0, 1.0)
+	queue_redraw()
 	if life_left <= 0.0:
 		queue_free()
 
 
 func _draw() -> void:
 	var radius := float(dish_data.effect_values.get("range", 148.0))
-	if radial:
-		draw_circle(Vector2.ZERO, radius, Color(0.45, 0.82, 0.30, 0.18))
-		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 72, Color("b8dc75"), 7.0)
-		return
-	var half_arc := deg_to_rad(float(dish_data.effect_values.get("arc_degrees", 104.0)) * 0.5)
-	draw_colored_polygon(PackedVector2Array([
-		Vector2.ZERO,
-		direction.rotated(-half_arc) * radius,
-		direction * radius,
-		direction.rotated(half_arc) * radius,
-	]), Color(0.45, 0.82, 0.30, 0.24))
+	var half_arc := PI if radial else deg_to_rad(float(dish_data.effect_values.get("arc_degrees", 104.0)) * 0.5)
+	CombatArtCatalog.draw_slash(self, direction, radius, half_arc, 1 - life_left / 0.18, CombatArtCatalog.JADE)
 
 
 func _apply_hits() -> void:

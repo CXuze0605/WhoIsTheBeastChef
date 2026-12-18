@@ -1,6 +1,8 @@
 class_name FastEnemyCharacterAnimator
 extends Node
 
+const Motion := preload("res://Scripts/prototype_0_1/player/actor_motion.gd")
+
 enum ActionPhase {
 	NONE,
 	CHARGING,
@@ -27,7 +29,7 @@ const CROUCH_FPS := 8.333333
 const POUNCE_FPS := 22.222222
 const DEFEAT_FPS := 15.0
 const DISPLAY_SCALE := 2.0
-const GROUND_ANCHOR_POSITION := Vector2(0.0, -20.0)
+const GROUND_ANCHOR_POSITION := Vector2(0.0, -51.0)
 
 var sprite: AnimatedSprite2D
 var current_animation: StringName = &""
@@ -45,6 +47,7 @@ func configure(visual: PlaceholderVisual, frames: SpriteFrames = null) -> void:
 	sprite.flip_h = false
 	sprite.sprite_frames = frames if frames != null else build_sprite_frames()
 	visual.add_child(sprite)
+	Motion.light(sprite, &"enemy")
 	if visual.art_sprite != null:
 		visual.art_sprite.visible = false
 	if visual.body != null:
@@ -136,7 +139,7 @@ func _play_if_changed(animation_name: StringName) -> void:
 	if sprite == null or current_animation == animation_name:
 		return
 	current_animation = animation_name
-	sprite.play(animation_name)
+	Motion.transition(sprite, animation_name)
 
 
 func _add_rotation_idle(frames: SpriteFrames, direction: String) -> void:

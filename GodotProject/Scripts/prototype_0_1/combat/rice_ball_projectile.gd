@@ -56,13 +56,26 @@ func _ready() -> void:
 
 
 func _draw() -> void:
+	CombatArtCatalog.draw_trail(self, CombatArtCatalog.GOLD, 6.0 if grain_visual else hit_radius)
 	if grain_visual:
 		var texture := CombatArtCatalog.get_texture(&"rice_grain")
 		draw_texture_rect(texture, Rect2(Vector2(-9.0, -9.0), Vector2(18.0, 18.0)), false)
-		draw_circle(Vector2(-12.0, 0.0), 1.4, Color(0.96, 0.82, 0.42, 0.45))
 	else:
-		draw_circle(Vector2.ZERO, hit_radius, Color("fff8e7"))
-		draw_arc(Vector2.ZERO, hit_radius, 0.0, TAU, 20, Color("d6ccc2"), 2.0)
+		# Onigiri with a lacquered seaweed clasp and grains of sesame.
+		for row in 12:
+			var width := mini(12, 4 + row)
+			if row >= 10:
+				width -= (row - 9) * 2
+			var y := row * 2 - 12
+			draw_rect(Rect2(-width, y, width * 2, 2), CombatArtCatalog.INK)
+			if row > 0 and row < 11:
+				draw_rect(Rect2(-width + 2, y, width * 2 - 4, 2), Color("cfab8c"))
+				if row < 9:
+					draw_rect(Rect2(-width + 2, y, width * 2 - 7, 2), Color("fff4d5"))
+		draw_rect(Rect2(-4, 2, 8, 9), Color("233246"))
+		draw_rect(Rect2(-2, 4, 2, 4), Color("397673"))
+		draw_rect(Rect2(-5, -4, 2, 2), Color("ce753f"))
+		draw_rect(Rect2(1, -7, 2, 2), Color("ce753f"))
 
 
 func _physics_process(delta: float) -> void:

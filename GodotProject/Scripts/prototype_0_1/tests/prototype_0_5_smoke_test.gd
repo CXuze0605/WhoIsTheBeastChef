@@ -35,6 +35,10 @@ func _test_a_preparation_and_lobby_dummies() -> void:
 	var stove := scene.get_node("Kitchen/WokStation") as WokStation
 	var dummy := scene.get_node("Kitchen/EnemyDummyA") as DebugCombatTarget
 	var countdown := scene.get_node("PreparationCountdownUI") as PreparationCountdownUI
+	var initial_facing := player.facing_direction
+	player.active_interactable = stove
+	player._physics_process(0.0)
+	_expect(player.walk_animator.sprite.animation == &"idle_east" and player.facing_direction == initial_facing, "A: looking at the wok must not change movement facing")
 	player.receive_item_data(ItemCatalog.create(ItemData.ItemType.COOKING_OIL))
 	stove.set_burner_on(true)
 	_expect(manager.phase == PrototypeWaveManager.Phase.FREE_PREPARATION and dummy.lobby_active and dummy.visible, "A: initial scene must be a free lobby with test dummies")
@@ -341,8 +345,10 @@ func _test_i_static_art_batch() -> void:
 	_expect(enemy_dummy.placeholder.art_sprite.texture != friendly_dummy.placeholder.art_sprite.texture, "I: enemy and friendly dummies must remain visually distinct")
 	_expect(normal_bull.visual.has_art and raging_bull.visual.has_art, "I: both stir-fry bull attack forms must display their new art")
 	_expect(
-		raw_slice_item.placeholder.art_sprite.texture.resource_path.ends_with("ingredient_raw_beef_slices_1x1.png"),
-		"I: carried multi-portion raw slices must display the authoritative V3 grouped art"
+		raw_slice_item.placeholder.art_sprite.texture is AtlasTexture
+		and raw_slice_item.placeholder.art_sprite.texture.atlas.resource_path.ends_with("Ember/ingredients.png")
+		and raw_slice_item.placeholder.art_sprite.texture.region == Rect2(651, 44, 316, 281),
+		"I: carried multi-portion raw slices must display the grouped slice region of the ingredient sheet"
 	)
 	raw_slice_item.data.remaining_portions = 1
 	raw_slice_item.refresh_visual()

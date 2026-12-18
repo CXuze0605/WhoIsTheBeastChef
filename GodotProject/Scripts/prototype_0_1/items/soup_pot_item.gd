@@ -813,7 +813,7 @@ func take_content() -> ItemData:
 func refresh_visual() -> void:
 	if data == null or placeholder == null:
 		return
-	PrototypeArtCatalog.apply_to(placeholder, &"soup_pot")
+	placeholder.set_art(PrototypeArtCatalog.item_texture(data))
 	var title := "汤锅"
 	if water_units > 0:
 		title += "（水 %d/2%s）" % [water_units, " · 沸腾" if cook_stage == CookStage.BOILING else ""]

@@ -67,8 +67,15 @@ func _test_normal_quality_and_normal_bulls() -> void:
 	_expect(dish.data.max_durability == combat.config.standard_durability, "正常品质应使用标准耐久")
 	var original_instance := dish
 	var first_bull_count := combat.normal_bulls_spawned
+	# The restaurant moved the training row south of the player. Place all
+	# three targets directly in the shot to test piercing and friendly fire.
+	enemy_a.global_position = player.global_position + Vector2.LEFT * 130.0
+	friendly.global_position = player.global_position + Vector2.LEFT * 215.0
+	enemy_b.global_position = player.global_position + Vector2.LEFT * 310.0
 	_expect(attack.fire_once(Vector2.LEFT), "手持成品料理应能释放普通公牛")
 	var bull := combat.get_children().back() as NormalBull
+	player._physics_process(0.0)
+	_expect(player.walk_animator.sprite.animation == &"idle_west", "厨师应面向实际发射公牛的方向")
 	_advance_normal_bull(bull, 70, 0.02)
 	_expect(combat.normal_bulls_spawned == first_bull_count + 1, "一次攻击应只生成一头普通公牛")
 	_expect(enemy_a.current_health == enemy_a.max_health - combat.config.standard_damage, "普通公牛应伤害第一个敌方目标一次")

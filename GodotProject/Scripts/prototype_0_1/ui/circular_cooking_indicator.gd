@@ -29,7 +29,7 @@ func set_indicator(key: String, ratio: float, color: Color, new_symbol: int, is_
 	symbol = new_symbol
 	timed = is_timed
 	flashing = should_flash
-	visible = true
+	visible = new_symbol != Symbol.OFF
 	queue_redraw()
 
 

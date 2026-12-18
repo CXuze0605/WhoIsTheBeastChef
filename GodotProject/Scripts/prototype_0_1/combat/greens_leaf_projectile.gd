@@ -48,8 +48,8 @@ func _ready() -> void:
 func _draw() -> void:
 	var texture := CombatArtCatalog.get_texture(&"greens_leaf")
 	var tint := Color("ffad62") if mode == Mode.FLASH else Color.WHITE
+	CombatArtCatalog.draw_trail(self, tint if mode == Mode.FLASH else CombatArtCatalog.JADE, 13)
 	draw_texture_rect(texture, Rect2(Vector2(-16.0, -16.0), Vector2(32.0, 32.0)), false, tint)
-	draw_circle(Vector2(-18.0, 0.0), 2.0, Color(0.42, 0.78, 0.35, 0.45))
 
 
 func _physics_process(delta: float) -> void:

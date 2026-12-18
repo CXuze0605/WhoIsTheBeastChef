@@ -1,6 +1,11 @@
 class_name PrototypeDebugUI
 extends CanvasLayer
 
+const Hearth := preload("res://Scripts/prototype_0_1/ui/hearth_hud.gd")
+var drawer: PanelContainer
+var drawer_button: Button
+var toast: Label
+
 @export var player_path: NodePath
 
 var player: PrototypePlayer
@@ -21,6 +26,7 @@ var auto_attack_toggle: CheckButton
 
 
 func _ready() -> void:
+	layer = 7
 	player = get_node(player_path) as PrototypePlayer
 	enemy_dummy_a = get_node_or_null("../Kitchen/EnemyDummyA") as DebugCombatTarget
 	_build_ui()
@@ -31,8 +37,15 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_debug_ui"):
-		set_developer_ui_visible(not visible)
+		_toggle_drawer()
 		get_viewport().set_input_as_handled()
+
+
+func _toggle_drawer() -> void:
+	visible = true
+	drawer.visible = not drawer.visible
+	auto_attack_toggle.visible = drawer.visible
+	drawer_button.text = "收起  F3" if drawer.visible else "操作  F3"
 
 
 func set_developer_ui_visible(active: bool) -> void:
@@ -47,6 +60,13 @@ func _process(_delta: float) -> void:
 	if player == null:
 		return
 	_refresh_auto_attack_toggle()
+	var feedback := player.get_visible_feedback()
+	toast.visible = not drawer.visible and not feedback.is_empty() and not feedback.begins_with("Prototype")
+	if toast.visible and toast.text != feedback:
+		toast.text = feedback
+		toast.size.y = 0
+	if not drawer.visible:
+		return
 	controls_label.text = _get_controls_text()
 	held_label.text = "手持：\n%s" % (player.held_item.get_debug_description() if player.held_item != null else "空")
 	var target := player.current_target
@@ -62,7 +82,7 @@ func _process(_delta: float) -> void:
 	else:
 		item_label.text = "当前物品数据：无"
 	stock_label.text = _get_stock_text()
-	feedback_label.text = "操作反馈：\n%s" % player.get_visible_feedback()
+	feedback_label.text = "操作反馈：\n%s" % feedback.trim_prefix("Prototype：")
 	combat_label.text = _get_combat_text()
 	plate_label.text = _get_plate_text()
 	wave_label.text = _get_wave_text()
@@ -76,27 +96,47 @@ func _process(_delta: float) -> void:
 
 
 func _build_ui() -> void:
-	var background := ColorRect.new()
-	background.name = "DebugPanel"
-	background.position = Vector2(952.0, 0.0)
-	background.size = Vector2(328.0, 720.0)
-	background.color = Color(0.06, 0.07, 0.09, 0.94)
-	add_child(background)
+	drawer_button = Button.new()
+	drawer_button.position = Vector2(1108, 18)
+	drawer_button.size = Vector2(152, 44)
+	drawer_button.icon = Hearth.icon_texture("book", Hearth.BRASS)
+	drawer_button.expand_icon = true
+	drawer_button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	drawer_button.add_theme_stylebox_override("normal", Hearth.frame(Hearth.BRASS, Hearth.PLUM, 14, 10))
+	drawer_button.add_theme_stylebox_override("hover", Hearth.frame(Hearth.AMBER, Hearth.PLUM, 14, 10))
+	drawer_button.add_theme_stylebox_override("pressed", Hearth.frame(Hearth.AMBER, Hearth.INK, 14, 10))
+	drawer_button.text = "操作  F3"
+	drawer_button.add_theme_font_size_override("font_size", 15)
+	drawer_button.add_theme_color_override("font_color", Hearth.CREAM)
+	drawer_button.add_theme_color_override("font_hover_color", Hearth.AMBER)
+	drawer_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	drawer_button.pressed.connect(_toggle_drawer)
+	add_child(drawer_button)
+	toast = Hearth.badge(self, "", Hearth.CREAM, 15)
+	toast.position = Vector2(912, 73)
+	toast.size = Vector2(348, 0)
+	toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	toast.add_theme_stylebox_override("normal", Hearth.frame(Hearth.JADE))
+	toast.visible = false
 
-	var margin := MarginContainer.new()
-	margin.position = Vector2(964.0, 10.0)
-	margin.size = Vector2(304.0, 700.0)
-	margin.add_theme_constant_override("margin_left", 8)
-	margin.add_theme_constant_override("margin_right", 8)
-	margin.add_theme_constant_override("margin_top", 6)
-	margin.add_theme_constant_override("margin_bottom", 6)
-	add_child(margin)
+	drawer = PanelContainer.new()
+	drawer.position = Vector2(932, 72)
+	drawer.size = Vector2(328, 630)
+	drawer.visible = false
+	drawer.add_theme_stylebox_override("panel", Hearth.frame())
+	add_child(drawer)
+	var margin := ScrollContainer.new()
+	margin.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	drawer.get_theme_stylebox("panel").content_margin_bottom = 60
+	drawer.add_child(margin)
 
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 7)
 	margin.add_child(column)
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 
-	var title := _make_label("Prototype 0.5 / 开发辅助 UI\nF3 可切换玩家模式 · 非最终数值", 17, Color("ffd166"))
+	var title := _make_label("操作与调试", 17, Color("ffd166"))
 	column.add_child(title)
 	controls_label = _make_label(_get_controls_text(), 12, Color("d7e3fc"))
 	column.add_child(controls_label)
@@ -121,14 +161,15 @@ func _build_ui() -> void:
 	column.add_child(combat_label)
 	plate_label = _make_label("盘子循环：", 12, Color("90e0ef"))
 	column.add_child(plate_label)
-	stock_label = _make_label("Debug 库存：", 13, Color("b7e4c7"))
+	stock_label = _make_label("库存：", 13, Color("b7e4c7"))
 	column.add_child(stock_label)
 	feedback_label = _make_label("操作反馈：", 14, Color("ffadad"))
 	column.add_child(feedback_label)
-
 	auto_attack_toggle = CheckButton.new()
 	auto_attack_toggle.name = "EnemyDummyAAutoAttackToggle"
-	auto_attack_toggle.position = Vector2(966.0, 675.0)
+	auto_attack_toggle.visible = false
+	auto_attack_toggle.position = Vector2(946.0, 654.0)
+	auto_attack_toggle.add_theme_stylebox_override("normal", Hearth.frame(Hearth.BRASS, Hearth.INK, 8, 4))
 	auto_attack_toggle.size = Vector2(296.0, 36.0)
 	auto_attack_toggle.text = "假人 A 自动攻击：关"
 	auto_attack_toggle.tooltip_text = "周期攻击范围内的玩家与友方角色；用于测试护盾、防具和召唤物。"
@@ -149,7 +190,7 @@ func _get_controls_text() -> String:
 		InputPrompt.action_text(&"select_hotbar_1", "1"),
 		InputPrompt.action_text(&"select_hotbar_5", "5"),
 	]
-	return "%s 移动  %s 疾跑  %s 交互/切洗  %s 投料/拿取\n%s 锅具  滚轮/%s 切格  %s 开始营业\n%s 调味  %s 陷阱  %s 摆盘  %s 攻击\nESC/%s 暂停  F3 隐藏开发 UI  F9 试玩记录  T 重置" % [
+	return "%s 移动  %s 疾跑  %s 交互/切洗  %s 投料/拿取\n%s 锅具  滚轮/%s 切格  %s 开始营业\n%s 调味  %s 陷阱  %s 摆盘  %s 攻击\n%s 暂停  F3 收起  F9 试玩记录  T 重置" % [
 		movement,
 		InputPrompt.action_text(&"sprint", "Shift"),
 		InputPrompt.action_text(&"interact_primary", "E"),
@@ -200,8 +241,8 @@ func _make_label(text: String, font_size: int, color: Color) -> Label:
 func _get_stock_text() -> String:
 	var cabinet := get_tree().get_first_node_in_group("ingredient_cabinet") as IngredientCabinet
 	if cabinet == null:
-		return "食材柜 Debug 库存：未找到统一食材柜"
-	return "食材柜 Debug 库存（非正式数值）：\n%s" % cabinet.get_stock_summary()
+		return "食材柜 库存：未找到统一食材柜"
+	return "食材柜 库存（非正式数值）：\n%s" % cabinet.get_stock_summary()
 
 
 func _get_combat_text() -> String:
@@ -220,9 +261,9 @@ func _get_combat_text() -> String:
 func _get_wave_text() -> String:
 	var manager := get_tree().get_first_node_in_group("prototype_wave_manager") as PrototypeWaveManager
 	if manager == null:
-		return "波次：未找到 PrototypeWaveManager"
+		return "波次：等待初始化"
 	var freshness := get_tree().get_first_node_in_group("freshness_manager") as FreshnessManager
-	return "波次状态（Prototype）：\n%s%s" % [
+	return "波次状态：\n%s%s" % [
 		manager.get_debug_summary(),
 		"\n%s" % freshness.get_debug_summary() if freshness != null else "",
 	]

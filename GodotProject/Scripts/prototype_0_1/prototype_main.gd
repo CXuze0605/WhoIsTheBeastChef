@@ -1,11 +1,17 @@
 extends Node2D
 
+const CounterSkin := preload("res://Scripts/prototype_0_1/stations/counter_skin.gd")
+
 var wave_manager: PrototypeWaveManager
 var audio_manager: PrototypeAudioManager
 var tools_overlay: PrototypeToolsOverlay
 
 
 func _ready() -> void:
+	for station in $Kitchen.get_children():
+		if station is Interactable and station.has_node("Obstacle") and station.show_placeholder_art and CounterSkin.SKINS.has(station.prototype_art_key):
+			CounterSkin.new().setup(station)
+	$PrototypeTitle.hide()
 	var player := get_node_or_null("Kitchen/Player") as PrototypePlayer
 	if player != null:
 		player.notify_feedback("Prototype：%s 暂停；F3 切换开发 UI；F9 记录试玩问题。" % InputPrompt.action_text(&"toggle_pause", "ESC"))

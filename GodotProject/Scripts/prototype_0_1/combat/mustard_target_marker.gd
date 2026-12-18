@@ -16,11 +16,7 @@ func _ready() -> void:
 
 
 func _draw() -> void:
-	var leaf := PackedVector2Array([
-		Vector2(-10.0, 3.0),
-		Vector2(0.0, -10.0),
-		Vector2(11.0, 2.0),
-		Vector2(0.0, 10.0),
-	])
-	draw_colored_polygon(leaf, Color("a7c847"))
-	draw_line(Vector2(-7.0, 5.0), Vector2(7.0, -5.0), Color("d8a928"), 3.0)
+	draw_rect(Rect2(-13, -13, 26, 26), CombatArtCatalog.INK)
+	draw_rect(Rect2(-11, -11, 22, 22), Color("f9ce51"))
+	draw_texture_rect(CombatArtCatalog.get_texture(&"greens_leaf"), Rect2(-12, -12, 24, 24), false)
+	draw_colored_polygon(PackedVector2Array([Vector2(-6, 13), Vector2(0, 19), Vector2(6, 13)]), CombatArtCatalog.INK)

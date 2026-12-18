@@ -29,17 +29,12 @@ func setup(origin: Vector2, attack_direction: Vector2, item_data: ItemData, conf
 
 func _ready() -> void:
 	add_to_group("melee_swing")
-	var arc := Line2D.new()
-	arc.width = 8.0
-	arc.default_color = Color("ffb703")
-	var points := PackedVector2Array([Vector2.ZERO])
-	for index in 9:
-		var angle := lerpf(-half_angle_radians, half_angle_radians, float(index) / 8.0)
-		points.append(direction.rotated(angle) * range)
-	points.append(Vector2.ZERO)
-	arc.points = points
-	add_child(arc)
+	z_index = 18
 	_hit_available_targets()
+
+
+func _draw() -> void:
+	CombatArtCatalog.draw_slash(self, direction, range, half_angle_radians, 1 - active_time_left / 0.13, CombatArtCatalog.GOLD)
 
 
 func _physics_process(delta: float) -> void:
@@ -47,6 +42,7 @@ func _physics_process(delta: float) -> void:
 	# through the effect between its single spawn-frame sample and the next frame.
 	_hit_available_targets()
 	active_time_left -= delta
+	queue_redraw()
 	if active_time_left <= 0.0:
 		queue_free()
 

@@ -1,6 +1,8 @@
 class_name PlatingQTEUI
 extends CanvasLayer
 
+const Hearth := preload("res://Scripts/prototype_0_1/ui/hearth_hud.gd")
+
 var root_control: Control
 var track: ColorRect
 var perfect_zone: ColorRect
@@ -69,18 +71,18 @@ func _build_ui() -> void:
 	add_child(root_control)
 	var shade := ColorRect.new()
 	shade.color = Color(0.0, 0.0, 0.0, 0.46)
-	shade.size = Vector2(952.0, 720.0)
+	shade.size = root_control.size
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	root_control.add_child(shade)
-	var panel := ColorRect.new()
-	panel.position = Vector2(180.0, 235.0)
+	var panel := Panel.new()
+	panel.position = Vector2(345.0, 255.0)
 	panel.size = Vector2(590.0, 210.0)
-	panel.color = Color("20252e")
+	panel.add_theme_stylebox_override("panel", Hearth.frame())
 	root_control.add_child(panel)
 	var title := Label.new()
 	title.position = Vector2(0.0, 18.0)
 	title.size = Vector2(590.0, 48.0)
-	title.text = "摆盘 QTE"
+	title.text = "◆   摆  盘   ◆"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 28)
 	title.add_theme_color_override("font_color", Color("ffd166"))
@@ -90,19 +92,34 @@ func _build_ui() -> void:
 	hint.size = Vector2(590.0, 34.0)
 	hint.text = "再次按 %s 确认 · 黄色区域为完美" % InputPrompt.action_text(&"plate_dish", "Space")
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_color_override("font_color", Hearth.CREAM)
 	panel.add_child(hint)
 	track = ColorRect.new()
 	track.position = Vector2(55.0, 94.0)
 	track.size = Vector2(480.0, 34.0)
-	track.color = Color("4a5568")
+	track.color = Hearth.INK
 	panel.add_child(track)
+	for i in range(1, 24):
+		var notch := ColorRect.new()
+		notch.color = Color("70525a")
+		notch.size = Vector2(2, 12 if i % 3 == 0 else 6)
+		notch.position = Vector2(i*20, 34 - notch.size.y)
+		track.add_child(notch)
 	perfect_zone = ColorRect.new()
 	perfect_zone.position = track.position
 	perfect_zone.size = Vector2(70.0, 34.0)
-	perfect_zone.color = Color("f4d35e")
+	perfect_zone.color = Hearth.AMBER
 	panel.add_child(perfect_zone)
 	pointer = ColorRect.new()
 	pointer.position = Vector2(track.position.x, 84.0)
 	pointer.size = Vector2(8.0, 54.0)
-	pointer.color = Color("f8f9fa")
+	pointer.color = Hearth.RED
+	for y in [0, 54]:
+		var tip := ColorRect.new()
+		tip.size = Vector2(12, 12)
+		tip.pivot_offset = Vector2(6, 6)
+		tip.position = Vector2(-2, y-6)
+		tip.rotation = PI / 4
+		tip.color = Hearth.CREAM
+		pointer.add_child(tip)
 	panel.add_child(pointer)

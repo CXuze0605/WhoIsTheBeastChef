@@ -204,8 +204,9 @@ func _test_shared_display_consumers() -> void:
 	var item := ItemFactory.create_carryable(data)
 	holder.add_child(item)
 	await process_frame
-	var expected := PrototypeArtCatalog.TEXTURES.get(&"beef_fried_rice_plated") as Texture2D
-	_expect(item.placeholder != null and item.placeholder.art_sprite.texture == expected, "Display: world/held CarryableItem must use the centralized V3 mapping")
+	var expected := CookbookUI.resolve_dish_texture(CookbookCatalog.get_dish(&"beef_fried_rice"))
+	_expect(expected is AtlasTexture and expected.atlas.resource_path.ends_with("Ember/dishes2.png"), "Display: plated dish should match its cookbook illustration")
+	_expect(item.placeholder != null and item.placeholder.art_sprite.texture == expected, "Display: world/held CarryableItem must use the plated dish mapping")
 	var quickbar := QuickInventoryUI.new()
 	quickbar._build_ui()
 	quickbar._refresh_slot_content(0, item)

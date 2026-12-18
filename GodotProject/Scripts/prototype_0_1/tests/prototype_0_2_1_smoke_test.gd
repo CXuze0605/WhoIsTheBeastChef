@@ -194,6 +194,11 @@ func _test_mustard_aim_side_effects() -> void:
 	dish_data.add_active_modifier(ItemData.ActiveModifier.MUSTARD)
 	combat.config.apply_combat_dish_stats(dish_data)
 	player.receive_item_data(dish_data)
+	var reach := combat.config.mustard_ally_influence_radius
+	friendly.global_position = player.global_position + Vector2.RIGHT * (reach + 10.0)
+	attack.update_mustard_aim_for_test(0.10, true)
+	_expect(is_zero_approx(friendly.external_aim_sway_angle), "Allies outside the mustard radius must ignore sway")
+	friendly.global_position = player.global_position + Vector2.RIGHT * (reach - 10.0)
 	attack.update_mustard_aim_for_test(0.10, true)
 	var first_sway := attack.current_sway_angle
 	attack.update_mustard_aim_for_test(0.10, true)

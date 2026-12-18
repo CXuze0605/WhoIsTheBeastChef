@@ -1,6 +1,8 @@
 class_name RunSummaryUI
 extends CanvasLayer
 
+const Hearth := preload("res://Scripts/prototype_0_1/ui/hearth_hud.gd")
+
 var manager: PrototypeWaveManager
 var stats: RunStats
 var root_control: Control
@@ -48,7 +50,7 @@ func _refresh_summary_legacy() -> void:
 
 func _refresh_summary() -> void:
 	title_label.text = "成功防守" if manager.phase == PrototypeWaveManager.Phase.RUN_COMPLETE else "厨房失守"
-	title_label.add_theme_color_override("font_color", Color("90be6d") if manager.phase == PrototypeWaveManager.Phase.RUN_COMPLETE else Color("ff6b6b"))
+	title_label.add_theme_color_override("font_color", Hearth.AMBER if manager.phase == PrototypeWaveManager.Phase.RUN_COMPLETE else Hearth.RED)
 	var snapshot := stats.get_snapshot() if stats != null else {}
 	stats_label.text = "制作料理数量：%d\n本局造成总伤害：%.0f\n击败普通味真族：%d\n击败特殊味真族：%d\n造成友军伤害：%.0f\n击倒队友次数：%d\n战利品生成：%d\n战利品拾取：%d" % [
 		int(snapshot.get("dishes_created", 0)),
@@ -79,10 +81,11 @@ func _build_ui() -> void:
 	panel.position = Vector2(350.0, 86.0)
 	panel.size = Vector2(580.0, 548.0)
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("20252e")
-	style.border_color = Color("ffd166")
-	style.set_border_width_all(4)
-	style.set_corner_radius_all(14)
+	style.bg_color = Hearth.PLUM
+	style.border_color = Hearth.BRASS
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(8)
+	style.corner_detail = 1
 	style.content_margin_left = 42.0
 	style.content_margin_right = 42.0
 	style.content_margin_top = 30.0
@@ -99,6 +102,14 @@ func _build_ui() -> void:
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_label.add_theme_font_size_override("font_size", 44)
 	column.add_child(title_label)
+	for x in [32, 414]:
+		var lantern := TextureRect.new()
+		lantern.texture = preload("res://Assets/Ember/lantern.png")
+		lantern.position = Vector2(x, 0)
+		lantern.size = Vector2(48, 68)
+		lantern.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		lantern.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		title_label.add_child(lantern)
 	var divider := HSeparator.new()
 	column.add_child(divider)
 	stats_label = Label.new()
@@ -106,7 +117,9 @@ func _build_ui() -> void:
 	stats_label.custom_minimum_size = Vector2(0.0, 300.0)
 	stats_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	stats_label.add_theme_font_size_override("font_size", 19)
-	stats_label.add_theme_color_override("font_color", Color("f1f3f5"))
+	stats_label.add_theme_color_override("font_color", Hearth.CREAM)
+	stats_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stats_label.add_theme_stylebox_override("normal", Hearth.frame(Color("563848"), Hearth.INK))
 	stats_label.add_theme_constant_override("line_spacing", 8)
 	column.add_child(stats_label)
 	end_button = Button.new()
@@ -114,6 +127,7 @@ func _build_ui() -> void:
 	end_button.text = "结束本局"
 	end_button.custom_minimum_size = Vector2(0.0, 56.0)
 	end_button.add_theme_font_size_override("font_size", 22)
+	Hearth.style_button(end_button)
 	end_button.pressed.connect(_on_end_run_pressed)
 	column.add_child(end_button)
 	root_control.visible = false

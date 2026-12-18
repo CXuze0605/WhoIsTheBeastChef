@@ -1,6 +1,8 @@
 class_name BasicEnemyCharacterAnimator
 extends Node
 
+const Motion := preload("res://Scripts/prototype_0_1/player/actor_motion.gd")
+
 const ASSET_ROOT := "res://Assets/Characters/Enemies/BasicTasteEnemy01"
 const DIRECTIONS: PackedStringArray = [
 	"south",
@@ -19,7 +21,7 @@ const ATTACK_FPS := 8.0
 # south defeat frames appear without changing combat or wave timing.
 const DEFEAT_FPS := 15.0
 const DISPLAY_SCALE := 2.0
-const GROUND_ANCHOR_POSITION := Vector2(0.0, -25.0)
+const GROUND_ANCHOR_POSITION := Vector2(0.0, -46.0)
 
 var sprite: AnimatedSprite2D
 var current_animation: StringName = &""
@@ -37,6 +39,7 @@ func configure(visual: PlaceholderVisual, frames: SpriteFrames = null) -> void:
 	sprite.flip_h = false
 	sprite.sprite_frames = frames if frames != null else _build_sprite_frames()
 	visual.add_child(sprite)
+	Motion.light(sprite, &"enemy")
 	if visual.art_sprite != null:
 		visual.art_sprite.visible = false
 	if visual.body != null:
@@ -114,7 +117,7 @@ func _play_if_changed(animation_name: StringName) -> void:
 	if sprite == null or current_animation == animation_name:
 		return
 	current_animation = animation_name
-	sprite.play(animation_name)
+	Motion.transition(sprite, animation_name)
 
 
 func _build_sprite_frames() -> SpriteFrames:

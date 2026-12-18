@@ -17,13 +17,33 @@ func setup(origin: Vector2, attack_direction: Vector2, combat_config: PrototypeC
 
 func _ready() -> void:
 	add_to_group("big_bone_projectile")
-	var visual := PlaceholderVisual.new()
-	add_child(visual)
-	visual.configure(Vector2(62.0, 22.0), Color("e9dcc9"), "大骨头", "单体投掷")
+	z_index = 16
 	rotation = direction.angle()
 
 
+func _draw() -> void:
+	CombatArtCatalog.draw_trail(self, CombatArtCatalog.GOLD, 18)
+	draw_set_transform(Vector2.ZERO, traveled * 0.019)
+	var ink := CombatArtCatalog.INK
+	var ivory := CombatArtCatalog.CREAM
+	draw_rect(Rect2(-24, -7, 48, 14), ink)
+	for x in [-30, 16]:
+		draw_rect(Rect2(x, -12, 14, 24), ink)
+		draw_rect(Rect2(x - 2, -9, 18, 8), ink)
+		draw_rect(Rect2(x - 2, 1, 18, 8), ink)
+		draw_rect(Rect2(x + 2, -10, 10, 20), ivory)
+		draw_rect(Rect2(x, -8, 14, 6), ivory)
+		draw_rect(Rect2(x, 2, 14, 6), ivory)
+		draw_rect(Rect2(x + 2, 6, 10, 4), Color("d89a68"))
+	draw_rect(Rect2(-22, -5, 44, 10), ivory)
+	draw_rect(Rect2(-18, 2, 36, 3), Color("d89a68"))
+	draw_rect(Rect2(-8, -6, 16, 12), Color("a83732"))
+	draw_rect(Rect2(-7, -5, 13, 5), Color("f1633e"))
+	draw_rect(Rect2(-2, -6, 4, 12), CombatArtCatalog.GOLD)
+
+
 func _physics_process(delta: float) -> void:
+	queue_redraw()
 	var step := direction * config.big_bone_speed * delta
 	global_position += step
 	traveled += step.length()

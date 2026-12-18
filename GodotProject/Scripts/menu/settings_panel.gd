@@ -1,6 +1,8 @@
 class_name SettingsPanel
 extends Control
 
+const Hearth := preload("res://Scripts/prototype_0_1/ui/hearth_hud.gd")
+
 signal closed
 
 var manager: GameSettingsManager
@@ -257,8 +259,8 @@ func _build_ui() -> void:
 	var panel := PanelContainer.new()
 	panel.name = "SettingsPanelBody"
 	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color("20252e")
-	panel_style.border_color = Color("ffd166")
+	panel_style.bg_color = Hearth.PLUM
+	panel_style.border_color = Hearth.BRASS
 	panel_style.set_border_width_all(4)
 	panel_style.set_corner_radius_all(14)
 	panel_style.content_margin_left = 28.0
@@ -393,6 +395,7 @@ func _make_button(text: String, node_name: String) -> Button:
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.focus_mode = Control.FOCUS_ALL
 	button.add_theme_font_size_override("font_size", 17)
+	Hearth.style_button(button)
 	return button
 
 

@@ -19,6 +19,7 @@ signal effective_damage_received
 
 @onready var held_anchor: Node2D = $HeldAnchor
 @onready var inventory_storage: Node2D = $InventoryStorage
+@onready var attack_visual_source := get_node_or_null("DishAttackController") as DishAttackController
 
 var inventory := QuickInventory.new()
 var backpack: GridInventory
@@ -28,6 +29,11 @@ var held_item: CarryableItem:
 		return inventory.get_selected_item()
 var current_target: Interactable
 var active_interactable: Interactable
+# Kept separate from active_interactable: no timers or tool poses while walking.
+var _work_station: ProcessingStation
+var _work_action: StringName
+var _work_offset := Vector2.INF
+var _held_move := Vector2.ZERO
 var facing_direction := Vector2.DOWN
 var feedback_text: String = "Prototype 0.2.1 已启动"
 var feedback_time_left: float = 4.0
@@ -99,6 +105,8 @@ func _ready() -> void:
 	walk_animator.name = "PlayerCharacterAnimator"
 	add_child(walk_animator)
 	walk_animator.configure($PlayerArt as AnimatedSprite2D)
+	if has_node("PlayerLabel"):
+		$PlayerLabel.hide()
 	_build_hold_progress_indicator()
 	effective_damage_received.connect(_on_effective_damage_received)
 	_refresh_inventory_visuals()
@@ -122,13 +130,18 @@ func _physics_process(delta: float) -> void:
 		current_target = null
 	else:
 		_update_current_target()
-	var movement_locked := is_defeated or modal_ui_open or action_stun_left > 0.0 or is_consuming or (active_interactable != null and active_interactable.blocks_movement_during_primary())
 	var input_direction := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if _work_action != &"":
+		input_direction = _work_step(input_direction)
+	var approaching := _work_station != null and active_interactable == null
+	var movement_locked := is_defeated or modal_ui_open or action_stun_left > 0.0 or is_consuming or (
+		is_instance_valid(active_interactable) and (_work_station != null or active_interactable.blocks_movement_during_primary())
+	)
 	var movement_speed_multiplier := 1.0
 	var sprint_requested := Input.is_action_pressed("sprint")
 	is_sprinting = _update_stamina(
 		delta,
-		not movement_locked and not input_direction.is_zero_approx(),
+		not movement_locked and not approaching and not input_direction.is_zero_approx(),
 		sprint_requested
 	)
 	if movement_locked:
@@ -137,20 +150,36 @@ func _physics_process(delta: float) -> void:
 		movement_speed_multiplier = combat_statuses.get_move_speed_multiplier() if combat_statuses != null else 1.0
 		var sprint_multiplier := prototype_sprint_speed_multiplier if is_sprinting else 1.0
 		velocity = input_direction * prototype_move_speed * movement_speed_multiplier * sprint_multiplier + knockback_velocity
+		if approaching and delta > 0.0:
+			velocity = velocity.limit_length(global_position.distance_to(_work_station.global_position + _work_offset) / delta)
 		if not input_direction.is_zero_approx():
 			facing_direction = input_direction.normalized()
 	move_and_slide()
+	if approaching and delta > 0.0 and (get_slide_collision_count() > 0 or get_position_delta().is_zero_approx()):
+		_cancel_active_interaction()
+		notify_feedback("工位前有障碍，请换个方向靠近")
 	knockback_velocity = knockback_velocity.move_toward(Vector2.ZERO, 500.0 * delta)
+	var pose := facing_direction
 	if walk_animator != null:
+		if attack_visual_source != null:
+			walk_animator.update_action(delta, attack_visual_source, get_active_interaction_progress_ratio(), is_defeated)
+		var motion := Vector2.ZERO if movement_locked else input_direction
+		pose = walk_animator.action_direction(facing_direction)
+		if is_instance_valid(active_interactable):
+			pose = global_position.direction_to(active_interactable.global_position)
+		elif is_instance_valid(attack_visual_source) and is_instance_valid(attack_visual_source.active_soup_stream):
+			pose = attack_visual_source.get_current_aim_direction()
 		walk_animator.update_animation(
-			Vector2.ZERO if movement_locked else input_direction,
-			facing_direction,
+			motion,
+			pose if motion.is_zero_approx() else facing_direction,
 			movement_speed_multiplier < 0.999,
 			is_defeated,
 			is_sprinting
 		)
-	_update_facing_visual()
+	_update_facing_visual(pose)
 	_update_active_interaction(delta)
+	if walk_animator != null:
+		walk_animator.sequence.advance(delta, Vector2.ZERO if movement_locked else input_direction, pose, is_sprinting)
 	_update_hold_progress_indicator()
 
 
@@ -163,6 +192,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if is_consuming:
 		return
+	if _work_station != null and (event.is_action_pressed("interact_carry")
+			or event.is_action_pressed("interact_cookware") or event.is_action_pressed("drop_item")
+			or event.is_action_pressed("secondary_use")):
+		_cancel_active_interaction()
 	if event.is_action_pressed("secondary_use"):
 		_start_secondary_use()
 		get_viewport().set_input_as_handled()
@@ -440,18 +473,90 @@ func get_inspected_item_data() -> ItemData:
 
 
 func _start_primary_interaction() -> void:
-	if modal_ui_open:
+	if modal_ui_open or global_modal_overlay_open or action_qte_locked or is_defeated or is_consuming or action_stun_left > 0.0:
 		return
-	if current_target == null:
+	if not is_instance_valid(current_target):
 		notify_feedback("附近没有可操作目标")
 		return
-	if active_interactable != null:
+	if active_interactable != null or _work_station != null:
 		return
+	if current_target is ProcessingStation:
+		var station := current_target as ProcessingStation
+		var work := station.work_action(self)
+		if work != &"":
+			_work_station = station
+			_work_action = work
+			_held_move = Input.get_vector("move_left", "move_right", "move_up", "move_down")
+			return
 	if current_target.begin_primary_interaction(self):
 		active_interactable = current_target
 
 
+func _nearest_work_offset(station: ProcessingStation) -> Vector2:
+	var best := Vector2.INF
+	var best_distance := INF
+	var from_station := global_position - station.global_position
+	for row in 8:
+		var offset := station.work_offset(row)
+		var step := offset - from_station
+		if step.length_squared() >= best_distance or offset.dot(from_station) <= 0.0:
+			continue
+		# Sweep the actual player body along the whole path, including other counters.
+		if not test_move(global_transform, step):
+			best = offset
+			best_distance = step.length_squared()
+	return best
+
+
+func _work_step(manual: Vector2) -> Vector2:
+	# Accept E while already walking. A new direction immediately returns control.
+	var steering := not manual.is_zero_approx() and manual.normalized().dot(_held_move.normalized()) < 0.95
+	_held_move = manual
+	if (steering or not Input.is_action_pressed("interact_primary") or is_defeated
+			or modal_ui_open or action_qte_locked or is_consuming or action_stun_left > 0.0
+			or not knockback_velocity.is_zero_approx() or not is_instance_valid(_work_station)
+			or not _work_station.can_interact(self)
+			or global_position.distance_to(_work_station.global_position) > prototype_interaction_distance):
+		_cancel_active_interaction()
+		return manual
+	if active_interactable != null and not _work_station.hold_progress.active:
+		# The station may have cancelled independently (e.g. food spoiled).
+		_cancel_active_interaction()
+		return manual
+	if active_interactable == null:
+		# A burner or recipe change in transit must never turn the held key into a tap.
+		if _work_station.work_action(self) != _work_action:
+			_cancel_active_interaction()
+			return manual
+		if _work_offset == Vector2.INF:
+			_work_offset = _nearest_work_offset(_work_station)
+			if _work_offset == Vector2.INF:
+				_cancel_active_interaction()
+				notify_feedback("工位前有障碍，请换个方向靠近")
+				return manual
+	var remaining := _work_station.global_position + _work_offset - global_position
+	if remaining.length_squared() > 0.25:
+		if active_interactable == null:
+			return remaining.normalized()
+		_cancel_active_interaction()
+		return manual
+	if active_interactable == null:
+		facing_direction = global_position.direction_to(_work_station.global_position)
+		if _work_station.begin_primary_interaction(self):
+			active_interactable = _work_station
+		else:
+			_clear_work_target()
+	return Vector2.ZERO
+
+
+func _clear_work_target() -> void:
+	_work_station = null
+	_work_action = &""
+	_work_offset = Vector2.INF
+
+
 func _cancel_active_interaction() -> void:
+	_clear_work_target()
 	if active_interactable == null:
 		_hide_hold_progress_indicator()
 		return
@@ -476,6 +581,7 @@ func _update_active_interaction(delta: float) -> void:
 		return
 	if not active_interactable.update_primary_interaction(self, delta):
 		active_interactable = null
+		_clear_work_target()
 		_hide_hold_progress_indicator()
 
 
@@ -501,6 +607,8 @@ func set_action_qte_locked(value: bool) -> void:
 func set_global_modal_overlay_open(value: bool) -> void:
 	global_modal_overlay_open = value
 	if global_modal_overlay_open:
+		if _work_station != null and active_interactable == null:
+			_cancel_active_interaction()
 		_hide_hold_progress_indicator()
 	else:
 		_update_hold_progress_indicator()
@@ -1213,6 +1321,8 @@ func _finish_world_pickup(item: CarryableItem, accepted: bool) -> void:
 
 
 func _on_inventory_selection_changed(_slot_index: int) -> void:
+	if walk_animator != null:
+		walk_animator.sequence.clear_pose()
 	_cancel_active_interaction()
 	_refresh_inventory_visuals()
 	var item := held_item
@@ -1233,6 +1343,9 @@ func _refresh_inventory_visuals() -> void:
 
 
 func _update_current_target() -> void:
+	if is_instance_valid(_work_station):
+		current_target = _work_station
+		return
 	var nearest: Interactable
 	var nearest_distance := prototype_interaction_distance
 	for candidate_node in get_tree().get_nodes_in_group("interactable"):
@@ -1246,33 +1359,33 @@ func _update_current_target() -> void:
 	current_target = nearest
 
 
-func _update_facing_visual() -> void:
+func _update_facing_visual(pose: Vector2) -> void:
 	held_anchor.position = facing_direction * 34.0
 	if held_item != null and is_instance_valid(held_item):
-		held_item.update_held_pose(facing_direction)
+		held_item.update_held_pose(pose)
 
 
 func _build_hold_progress_indicator() -> void:
 	hold_progress_bar = ProgressBar.new()
 	hold_progress_bar.name = "HoldInteractionProgress"
-	hold_progress_bar.position = Vector2(-34.0, -72.0)
-	hold_progress_bar.size = Vector2(68.0, 9.0)
+	hold_progress_bar.show_percentage = false
+	hold_progress_bar.position = Vector2(-34.0, -134.0)
 	hold_progress_bar.min_value = 0.0
 	hold_progress_bar.max_value = 100.0
 	hold_progress_bar.value = 0.0
-	hold_progress_bar.show_percentage = false
 	hold_progress_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hold_progress_bar.z_index = 40
 	var background := StyleBoxFlat.new()
-	background.bg_color = Color(0.035, 0.045, 0.065, 0.92)
-	background.border_color = Color(0.88, 0.92, 0.98, 0.9)
+	background.bg_color = Color("211b29")
+	background.border_color = Color("e7bf87")
 	background.set_border_width_all(1)
 	background.set_corner_radius_all(3)
 	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color("ffd166")
+	fill.bg_color = Color("ffbc57")
 	fill.set_corner_radius_all(2)
 	hold_progress_bar.add_theme_stylebox_override("background", background)
 	hold_progress_bar.add_theme_stylebox_override("fill", fill)
+	hold_progress_bar.size = Vector2(68.0, 9.0)
 	add_child(hold_progress_bar)
 	hold_progress_bar.visible = false
 
